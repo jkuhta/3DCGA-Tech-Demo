@@ -128,7 +128,7 @@ float shadow(vec3 normal, int lightIndex)
 void main() {
     vec3 normal = normalize(fragNormal);
 
-    if (useNormalMap && hasTexCoords)
+    if (useNormalMap)
     normal = mapNormal();
     vec3 viewDir = normalize(viewPos - fragPosition);
     vec3 albedo = computeAlbedo();
