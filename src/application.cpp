@@ -166,7 +166,7 @@ class Application
             // --- Calculate lightSpace matrices
             for (int lightIndex = 0; lightIndex < 2; lightIndex++)
             {
-                glm::mat4 lightProjection = glm::perspective(glm::radians(60.0f), 1.0f, 1.0f, 50.0f);
+                glm::mat4 lightProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.5f, 100.0f);
                 glm::mat4 lightView = glm::lookAt(m_lights[lightIndex].position, glm::vec3(0.0f), glm::vec3(0, 1, 0));
                 m_lightSpaceMatrices[lightIndex] = lightProjection * lightView;
             }
@@ -563,8 +563,8 @@ class Application
         glm::vec3 direction;
     };
     std::vector<Light> m_lights = {
-        {glm::vec3(0.4f, 20.2f, 10.2f), glm::vec3(0.77f, 1.0f, 0.90f), false, glm::vec3(0.0f, 0.0f, 0.0f)},
-        {glm::vec3(-20.4f, 15.2f, 20.2f), glm::vec3(0.95f, 0.78f, 0.97f), false, glm::vec3(0.0f, 0.0f, 0.0f)}};
+        {glm::vec3(0.4f, 20.2f, 10.2f) * 2.5f, glm::vec3(0.77f, 1.0f, 0.90f), false, glm::vec3(0.0f, 0.0f, 0.0f)},
+        {glm::vec3(-20.4f, 15.2f, 20.2f) * 2.5f, glm::vec3(0.95f, 0.78f, 0.97f), false, glm::vec3(0.0f, 0.0f, 0.0f)}};
     glm::mat4 m_lightSpaceMatrices[2];
 
     // Viewpoints
@@ -589,7 +589,7 @@ class Application
     // Shadows
     GLuint m_framebuffers[2];
     GLuint m_shadowTextures[2];
-    int    m_shadowWidth = 4096;
+    int    m_shadowWidth = 4096 * 2;
     bool   m_useShadows  = true;
 };
 

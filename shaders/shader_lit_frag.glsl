@@ -34,7 +34,7 @@ uniform mat4 lightMVP[NR_POINT_LIGHTS];
 
 uniform bool useShadows;
 uniform sampler2D texShadow[NR_POINT_LIGHTS];
-uniform float offset = 0.0001;
+uniform float offset = 0.000015;
 
 uniform vec3 viewPos;
 uniform bool useDiffuse;
