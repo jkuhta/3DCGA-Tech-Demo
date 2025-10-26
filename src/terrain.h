@@ -8,10 +8,11 @@
 class TerrainParameters
 {
    public:
-    int   subdivisions   = 100;
-    float tileSize       = 50.0f;
-    int   renderDistance = 3;
-    float textureScale   = 1.0f;
+    int   subdivisions         = 60;
+    float tileSize             = 30.0f;
+    int   renderDistance       = 3;
+    float textureScale         = 25.0f;
+    bool  useProceduralTerrain = true;
 };
 
 class Terrain
@@ -24,12 +25,15 @@ class Terrain
 
     void setParameters(TerrainParameters params);
 
+    static float getTerrainHeight(float x, float z, bool useProceduralTerrain);
+
    private:
     int   m_subdivisions;
     float m_tileSize;
     int   m_renderDistance;
     float m_textureScale;
     bool  m_generated = false;
+    bool  m_useProceduralTerrain;
 
     std::map<std::pair<int, int>, std::unique_ptr<GPUMesh>> m_tiles;
     int                                                     m_lastCameraTileX = -1;

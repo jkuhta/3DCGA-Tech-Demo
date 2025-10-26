@@ -31,7 +31,12 @@ class Application
    public:
     Application()
         : m_window("Final Project", glm::ivec2(1024, 1024), OpenGLVersion::GL41),
-          m_terrainTexture(RESOURCE_ROOT "resources/terrain/Ground050/Ground050_2K-JPG_Color.jpg"),
+          m_terrainTexture(RESOURCE_ROOT
+                           "resources/terrain/Natural_Coarse_Sandstone_jyglhodhp_2k/"
+                           "Natural_Coarse_Sandstone_jyglhodhp_2k_Albedo.jpg"),
+          m_terrainTexture2(
+              RESOURCE_ROOT
+              "resources/terrain/Rugged_Natural_Stone_ljkfbjoqu_2k/Rugged_Natural_Stone_ljkfbjoqu_2k_Albedo.jpg"),
           m_worldCamera(&m_window, glm::vec3(-6.0f, 2.5f, 2.5f), -glm::vec3(-3.5f, 0.5f, 2.0f)),
           m_objectCamera(&m_window, glm::vec3(0.0f, 1.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f)),
           m_activeCamera(&m_worldCamera),
@@ -300,6 +305,8 @@ class Application
                 {
                     m_terrainTexture.bind(GL_TEXTURE2);
                     glUniform1i(m_litShader.getUniformLocation("colorMap"), 2);
+                    m_terrainTexture2.bind(GL_TEXTURE3);
+                    glUniform1i(m_litShader.getUniformLocation("colorMap2"), 3);
                     glUniform1i(m_litShader.getUniformLocation("hasTexCoords"), GL_TRUE);
                     glUniform1i(m_litShader.getUniformLocation("useMaterial"), GL_FALSE);
                 }
@@ -313,8 +320,10 @@ class Application
                 glUniform1i(m_litShader.getUniformLocation("hasTangents"), GL_TRUE);
                 if (m_useNormalMap)
                 {
-                    m_terrainNormal.bind(GL_TEXTURE3);
-                    glUniform1i(m_litShader.getUniformLocation("normalMap"), 3);
+                    m_terrainNormal.bind(GL_TEXTURE4);
+                    glUniform1i(m_litShader.getUniformLocation("normalMap"), 4);
+                    m_terrainNormal2.bind(GL_TEXTURE5);
+                    glUniform1i(m_litShader.getUniformLocation("normalMap2"), 5);
                     glUniform1f(m_litShader.getUniformLocation("normalStrength"), m_normalStrength);
                     glUniform1i(m_litShader.getUniformLocation("normalFlipY"), m_normalFlipY);
                 }
@@ -420,10 +429,15 @@ class Application
     // Update object position
     void updateObjectMovement()
     {
-        constexpr float objectSpeed = 0.05f;
-        constexpr float rotateSpeed = 0.01f;
+        constexpr float objectSpeed      = 0.05f;
+        constexpr float rotateSpeed      = 0.01f;
+        constexpr float heightSmoothness = 0.1f;
 
         glm::vec3 forward = glm::vec3(sin(m_meshRotation.y), 0.0f, cos(m_meshRotation.y));
+
+        float targetHeight = Terrain::getTerrainHeight(m_meshPosition.x + forward.x * 0.5f,
+                                                       m_meshPosition.z + forward.z * 0.5f, m_useProceduralTerrain)
+                             + 1.5f;
 
         if (m_window.isKeyPressed(GLFW_KEY_W))
             m_meshPosition += forward * objectSpeed;
@@ -435,8 +449,10 @@ class Application
             m_meshRotation.y -= rotateSpeed;
         if (m_window.isKeyPressed(GLFW_KEY_SPACE))
             m_meshPosition.y += objectSpeed;
-        else if (m_meshPosition.y > 1.5f)
+        else if (m_meshPosition.y > targetHeight + 1.0f)
             m_meshPosition.y -= objectSpeed;
+        else
+            m_meshPosition.y = glm::mix(m_meshPosition.y, targetHeight, heightSmoothness);
     }
 
     void imgui()
@@ -484,10 +500,7 @@ class Application
         ImGui::Text("Terrain");
         ImGui::Checkbox("Wireframe", &m_wire_frame_enabled);
         ImGui::Checkbox("Use Texture", &m_useTexture);
-
-        ImGui::SliderFloat("Tile Size", &m_terrainParameters.tileSize, 1.0f, 50.0f);
-        ImGui::SliderInt("Subdivisions", &m_terrainParameters.subdivisions, 1, 10);
-        ImGui::SliderInt("Render Distance", &m_terrainParameters.renderDistance, 1, 10);
+        ImGui::Checkbox("Use Procedural generated terrain", &m_terrainParameters.useProceduralTerrain);
         ImGui::SliderFloat("Texture Scale", &m_terrainParameters.textureScale, 1.0f, 100.0f);
 
         if (ImGui::Button("Regenerate Terrain"))
@@ -515,9 +528,9 @@ class Application
             glUniformMatrix4fv(sh.getUniformLocation("lightMVP[" + std::to_string(lightIndex) + "]"), 1, GL_FALSE,
                                glm::value_ptr(lightMVP));
 
-            glActiveTexture(GL_TEXTURE0 + lightIndex + 4);
+            glActiveTexture(GL_TEXTURE0 + lightIndex + 6);
             glBindTexture(GL_TEXTURE_2D, m_shadowTextures[lightIndex]);
-            glUniform1i(sh.getUniformLocation("texShadow[" + std::to_string(lightIndex) + "]"), lightIndex + 4);
+            glUniform1i(sh.getUniformLocation("texShadow[" + std::to_string(lightIndex) + "]"), lightIndex + 6);
         }
         // Other uniforms
         glUniform1i(sh.getUniformLocation("shadingMode"), m_shadingMode);
@@ -545,6 +558,7 @@ class Application
     std::vector<GPUMesh> m_ufoMeshes;
     std::vector<GPUMesh> m_baseMeshes;
     Texture              m_terrainTexture;
+    Texture              m_terrainTexture2;
     bool                 m_useMaterial{true};
     glm::vec3            m_meshPosition{0.0f, 1.5f, 0.0f};
     glm::vec3            m_meshRotation{0.0f, 0.0f, 0.0f};
@@ -573,13 +587,19 @@ class Application
     Camera* m_activeCamera;
     int     m_selectedViewpoint{0};  // 0 = World, 1 = Object
 
-    TerrainParameters m_terrainParameters{100, 50.0f, 5};
+    TerrainParameters m_terrainParameters{60, 30.0f, 5, 40.0f, true};
     Terrain           m_terrain;
+    bool              m_useProceduralTerrain = true;
 
-    Texture m_terrainNormal{RESOURCE_ROOT "resources/terrain/Ground050/Ground050_2K-JPG_NormalGL.jpg"};
-    bool    m_useNormalMap   = true;
-    float   m_normalStrength = 1.0f;
-    int     m_normalFlipY    = 0;
+    Texture m_terrainNormal{RESOURCE_ROOT
+                            "resources/terrain/Natural_Coarse_Sandstone_jyglhodhp_2k/"
+                            "Natural_Coarse_Sandstone_jyglhodhp_2k_Normal.jpg"};
+    Texture m_terrainNormal2{
+        RESOURCE_ROOT
+        "resources/terrain/Rugged_Natural_Stone_ljkfbjoqu_2k/Rugged_Natural_Stone_ljkfbjoqu_2k_Normal.jpg"};
+    bool  m_useNormalMap   = true;
+    float m_normalStrength = 1.0f;
+    int   m_normalFlipY    = 0;
 
     // Projection and view matrices for you to fill in and use
     glm::mat4 m_projectionMatrix = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 100.0f);
