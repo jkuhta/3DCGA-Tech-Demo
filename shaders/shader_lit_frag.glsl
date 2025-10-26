@@ -47,8 +47,12 @@ layout(location = 0) out vec4 fragColor;
 
 const float PI = 3.14159265359;
 
+vec3 srgbToLinear(vec3 c){ return pow(c, vec3(2.2)); }
+vec3 linearToSrgb(vec3 c){ return pow(c, vec3(1.0/2.2)); }
+
 vec3 computeAlbedo() {
-    return (hasTexCoords && !useMaterial) ? texture(colorMap, fragTexCoord).rgb : kd;
+    vec3 c = (hasTexCoords && !useMaterial) ? texture(colorMap, fragTexCoord).rgb : kd;
+    return srgbToLinear(c);
 }
 
 vec3 mapNormal() {
@@ -194,6 +198,6 @@ void main() {
 
     if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * ks * 0.5;// TODO - should use proper reflection parameter instead of ks + add refraction
 
-    if (hasTexCoords || useMaterial) { fragColor = vec4(clamp(finalColor, 0.0, 1.0), transparency); }
+    if (hasTexCoords || useMaterial) { fragColor = vec4(linearToSrgb(clamp(finalColor, 0.0, 1.0)), transparency); }
     else { fragColor = vec4(normal, 1); }
 }
