@@ -29,7 +29,16 @@ GPUMaterial::GPUMaterial(const Material& material)
 
 GPUMesh::GPUMesh(const Mesh& cpuMesh)
 {
+    m_name = cpuMesh.name;
     // Create uniform buffer to store mesh material (https://learnopengl.com/Advanced-OpenGL/Advanced-GLSL)
+    glm::vec3 mn(std::numeric_limits<float>::max());
+    glm::vec3 mx(-std::numeric_limits<float>::max());
+    for (const auto& v : cpuMesh.vertices)
+    {
+        mn = glm::min(mn, v.position);
+        mx = glm::max(mx, v.position);
+    }
+    m_bounds = {mn, mx};
     GPUMaterial gpuMaterial(cpuMesh.material);
     glGenBuffers(1, &m_uboMaterial);
     glBindBuffer(GL_UNIFORM_BUFFER, m_uboMaterial);
@@ -103,6 +112,7 @@ std::vector<GPUMesh> GPUMesh::loadMeshGPU(std::filesystem::path filePath, bool n
     // Generate GPU-side meshes for all sub-meshes
     std::vector<Mesh>    subMeshes = loadMesh(filePath, {.normalizeVertexPositions = normalize});
     std::vector<GPUMesh> gpuMeshes;
+    gpuMeshes.reserve(subMeshes.size());
     for (const Mesh& mesh : subMeshes)
     {
         gpuMeshes.emplace_back(mesh);
@@ -131,6 +141,10 @@ void GPUMesh::draw(const Shader& drawingShader, bool bindMaterial)
 void GPUMesh::moveInto(GPUMesh&& other)
 {
     freeGpuMemory();
+
+    m_name   = std::move(other.m_name);
+    m_bounds = other.m_bounds;
+
     m_numIndices       = other.m_numIndices;
     m_hasTextureCoords = other.m_hasTextureCoords;
     m_ibo              = other.m_ibo;

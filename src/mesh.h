@@ -30,6 +30,11 @@ struct GPUMaterial
     float metallic{0.0f};
 };
 
+struct Bounds
+{
+    glm::vec3 min, max;
+};
+
 class GPUMesh
 {
    public:
@@ -54,12 +59,18 @@ class GPUMesh
 
     GLuint getVAO() const { return m_vao; }
 
+    const std::string& name() const { return m_name; }
+    Bounds             bounds() const { return m_bounds; }
+    glm::vec3          center() const { return 0.5f * (m_bounds.min + m_bounds.max); }
+
    private:
     void moveInto(GPUMesh&&);
     void freeGpuMemory();
 
    private:
+    std::string             m_name;
     static constexpr GLuint INVALID = 0xFFFFFFFF;
+    Bounds                  m_bounds{glm::vec3(0), glm::vec3(0)};
 
     GLsizei m_numIndices{0};
     bool    m_hasTextureCoords{false};
