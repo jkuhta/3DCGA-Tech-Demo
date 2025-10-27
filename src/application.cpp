@@ -211,6 +211,11 @@ class Application
             skyboxBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/skybox_frag.glsl");
             m_skyboxShader = skyboxBuilder.build();
 
+            ShaderBuilder lightBuilder;
+            lightBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/light_vert.glsl");
+            lightBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/light_frag.glsl");
+            m_lightShader = lightBuilder.build();
+
             // Any new shaders can be added below in similar fashion.
             // ==> Don't forget to reconfigure CMake when you do!
             //     Visual Studio: PROJECT => Generate Cache for ComputerGraphics
@@ -483,6 +488,27 @@ class Application
                 glDepthFunc(GL_LESS);
             }
 
+            if (m_showDebugLights)
+            {
+                glDepthFunc(GL_LEQUAL);
+                glDepthMask(GL_TRUE);
+                glDisable(GL_BLEND);
+                m_lightShader.bind();
+                for (int lightIndex = 0; lightIndex < 2; ++lightIndex)
+                {
+                    const glm::vec4 clipPos = m_projectionMatrix * m_activeCamera->viewMatrix()
+                                              * glm::vec4(m_lights[lightIndex].position, 1.0f);
+
+                    glPointSize(4000.0f);
+                    glUniform4fv(m_lightShader.getUniformLocation("pos"), 1, glm::value_ptr(clipPos));
+                    glUniform3fv(m_lightShader.getUniformLocation("color"), 1,
+                                 glm::value_ptr(m_lights[lightIndex].color));
+                    glBindVertexArray(m_skyboxVAO);
+                    glDrawArrays(GL_POINTS, 0, 1);
+                    glBindVertexArray(0);
+                }
+            }
+
             // Disable wireframe rendering after loop
             if (m_wire_frame_enabled)
             {
@@ -630,6 +656,7 @@ class Application
         ImGui::ColorEdit3("Light color", &m_lights[0].color[0]);
         ImGui::DragFloat3("Light 2 pos", &m_lights[1].position[0], 0.05f);
         ImGui::ColorEdit3("Light 2 color", &m_lights[1].color[0]);
+        ImGui::Checkbox("Show Debug Lights", &m_showDebugLights);
         ImGui::Separator();
 
         ImGui::Text("Shading");
@@ -892,6 +919,8 @@ class Application
         {glm::vec3(0.4f, 20.2f, 10.2f) * 2.5f, glm::vec3(0.77f, 1.0f, 0.90f), false, glm::vec3(0.0f, 0.0f, 0.0f)},
         {glm::vec3(-20.4f, 15.2f, 20.2f) * 2.5f, glm::vec3(0.95f, 0.78f, 0.97f), false, glm::vec3(0.0f, 0.0f, 0.0f)}};
     glm::mat4 m_lightSpaceMatrices[2];
+
+    bool  m_showDebugLights = false;
 
     // Viewpoints
     Camera m_worldCamera;
