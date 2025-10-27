@@ -537,6 +537,13 @@ class Application
             m_objectCamera.setUserInteraction(true);
             m_activeCamera = &m_objectCamera;
         }
+        if (key == GLFW_KEY_UP || key == GLFW_KEY_DOWN)
+        {
+            glm::vec3 f = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
+            float     s = (key == GLFW_KEY_UP) ? +m_tapStep : -m_tapStep;
+            m_roverPos += f * s;  // small nudge so body moves on tap
+            m_spinImpulse += s;   // wheel spin impulse
+        }
         else if (key == GLFW_KEY_3)
             m_shadingMode = 0;
         else if (key == GLFW_KEY_4)
@@ -596,7 +603,6 @@ class Application
         else
             m_meshPosition.y = glm::mix(m_meshPosition.y, targetHeight, heightSmoothness);
     }
-
     void updateRoverControls()
     {
         constexpr float move = 0.05f, turn = 0.01f;
@@ -609,31 +615,13 @@ class Application
         glm::vec3 f      = glm::vec3(sin(m_roverYaw), 0, cos(m_roverYaw));
         glm::vec3 before = m_roverPos;
 
-        bool upNow   = m_window.isKeyPressed(GLFW_KEY_UP);
-        bool downNow = m_window.isKeyPressed(GLFW_KEY_DOWN);
-
-        if (upNow)
+        if (m_window.isKeyPressed(GLFW_KEY_UP))
             m_roverPos += f * move;
-        if (downNow)
+        if (m_window.isKeyPressed(GLFW_KEY_DOWN))
             m_roverPos -= f * move;
 
-        // edge-tap impulse
-        if (m_prevUp && !upNow)
-        {
-            m_roverPos += f * m_tapStep;
-        }
-        if (m_prevDown && !downNow)
-        {
-            m_roverPos -= f * m_tapStep;
-        }
-
-        m_prevUp   = upNow;
-        m_prevDown = downNow;
-
-        // signed distance advanced this frame
-        m_stepDelta = glm::dot(m_roverPos - before, f);
-
-        m_roverRot = glm::rotate(glm::mat4(1), m_roverYaw, glm::vec3(0, 1, 0));
+        m_stepDelta = glm::dot(m_roverPos - before, f);  // signed distance this frame
+        m_roverRot  = glm::rotate(glm::mat4(1), m_roverYaw, glm::vec3(0, 1, 0));
     }
 
     void imgui()
@@ -749,16 +737,17 @@ class Application
 
     void buildRoverMatrices(float time, float dt)
     {
-        // consume whatever step happened this frame, including tap impulse
-        if (std::abs(m_stepDelta) > 0.0f)
-            m_wheelAngle += m_stepDelta / m_wheelRadius;
+        float advance = m_stepDelta + m_spinImpulse;  // hold + tap
+        if (advance != 0.0f)
+            m_wheelAngle += advance / m_wheelRadius;
+        m_spinImpulse = 0.0f;
 
         const glm::mat4 Mrover = glm::translate(glm::mat4(1), m_roverPos) * m_roverRot * m_roverImportFix;
 
         for (size_t i = 0; i < mM_rover.size(); ++i)
             mM_rover[i] = Mrover;
 
-        // keep antenna rigid
+        // keep antenna rigid; remove sway if undesired
         if (m_antennaPart.idx >= 0)
             mM_rover[m_antennaPart.idx] = Mrover;
 
@@ -833,7 +822,8 @@ class Application
     float     m_wheelRadius{0.35f};
 
     bool  m_prevUp{false}, m_prevDown{false};
-    float m_tapStep{0.05f};
+    float m_tapStep{0.08f};
+    float m_spinImpulse{0.0f};
 
     std::vector<glm::vec3> m_tirePivot;
 
