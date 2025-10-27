@@ -67,14 +67,6 @@ class Application
         m_baseMeshes  = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/environment/MarsBase.obj");
         m_roverMeshes = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/rover/14014_Moon_Rover_V1_l1.obj", true);
 
-        std::cout << "Loaded rover meshes: \n";
-
-        for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
-        {
-            std::cout << i << " : " << m_roverMeshes[i].name() << "\n";
-        }
-
-        // ---- classify rover parts robustly ----
         auto toLower = [](std::string s)
         {
             std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -153,7 +145,6 @@ class Application
         m_spinPivot.clear();
         m_spinAxis.clear();
 
-        // collect wheels
         for (auto& w : foundWheels)
         {
             m_wheelIdx.push_back(w.idx);
@@ -161,7 +152,6 @@ class Application
             m_spinAxis.push_back(smallestAxis(w.extent));
         }
 
-        // nearest tire per wheel; tire pivot = wheel pivot
         auto pool = foundTires;
         for (auto& w : foundWheels)
         {
@@ -188,7 +178,6 @@ class Application
             }
         }
 
-        // one matrix per submesh
         mM_rover.assign(m_roverMeshes.size(), glm::mat4(1));
 
         std::vector<std::string> cubemapFaces = {"resources/skybox/right.png", "resources/skybox/left.png",
@@ -632,7 +621,7 @@ class Application
             m_worldCamera.setUserInteraction(false);
             m_objectCamera.setUserInteraction(false);
             m_carCamera.setUserInteraction(true);
-            m_activeCamera = &m_carCamera;  // if using follow-target API
+            m_activeCamera = &m_carCamera;
         }
         ImGui::Separator();
 
@@ -729,19 +718,22 @@ class Application
 
     void updateRoverControls(float dt)
     {
-        constexpr float turn = 1.5f;  // rad/s
+        constexpr float turn        = 1.5f;
+        constexpr float maxSpeed    = 1.5f;
+        constexpr float tapDistance = 0.12f;
 
         if (m_window.isKeyPressed(GLFW_KEY_LEFT))
             m_roverYaw += turn * dt;
         if (m_window.isKeyPressed(GLFW_KEY_RIGHT))
             m_roverYaw -= turn * dt;
 
-        // desired forward speed
-        bool  up      = m_window.isKeyPressed(GLFW_KEY_UP);
-        bool  down    = m_window.isKeyPressed(GLFW_KEY_DOWN);
-        float desired = (up ? 1.5f : 0.0f) + (down ? -1.5f : 0.0f);  // units/s
+        bool        upNow    = m_window.isKeyPressed(GLFW_KEY_UP);
+        bool        downNow  = m_window.isKeyPressed(GLFW_KEY_DOWN);
+        static bool upPrev   = false;
+        static bool downPrev = false;
 
-        // accelerate towards target
+        float desired = (upNow ? maxSpeed : 0.0f) + (downNow ? -maxSpeed : 0.0f);
+
         float dv      = desired - m_linearVel;
         float maxStep = m_accel * dt;
         if (dv > maxStep)
@@ -750,31 +742,33 @@ class Application
             dv = -maxStep;
         m_linearVel += dv;
 
-        // integrate position
         glm::vec3 f = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
         m_roverPos += f * (m_linearVel * dt);
 
-        // wheel angular velocity from linear velocity
+        if (upPrev && !upNow)
+            m_spinImpulse += tapDistance;
+        if (downPrev && !downNow)
+            m_spinImpulse += -tapDistance;
+        upPrev   = upNow;
+        downPrev = downNow;
+
         m_wheelAngularVel = m_linearVel / m_wheelRadius;
+
+        m_roverEuler.y = m_roverYaw;
     }
 
     void buildRoverMatrices(float time, float dt)
     {
-        // hold: angular vel from linear vel; tap: impulse converted to angle once
         float tapAngle = m_spinImpulse / m_wheelRadius;
         m_spinImpulse  = 0.0f;
 
         m_wheelAngle += m_wheelAngularVel * dt + tapAngle;
 
-        m_roverRot = glm::rotate(glm::mat4(1), m_roverYaw, glm::vec3(0, 1, 0));
-
+        m_roverRot             = glm::rotate(glm::mat4(1), m_roverYaw, glm::vec3(0, 1, 0));
         const glm::mat4 Mrover = glm::translate(glm::mat4(1), m_roverPos) * m_roverRot * m_roverImportFix;
 
         for (size_t i = 0; i < mM_rover.size(); ++i)
             mM_rover[i] = Mrover;
-
-        if (m_antennaPart.idx >= 0)
-            mM_rover[m_antennaPart.idx] = Mrover;
 
         for (size_t i = 0; i < m_wheelIdx.size(); ++i)
         {
@@ -808,27 +802,27 @@ class Application
     float m_roverYaw{0.0f};
 
     std::vector<glm::mat4> mM_rover;
-    std::vector<int>       m_wheelIdx;   // submesh indices that spin
-    std::vector<int>       m_tireIdx;    // matching tire submesh index or -1
-    std::vector<glm::vec3> m_spinPivot;  // pivot per wheel (use wheel center)
-    std::vector<glm::vec3> m_spinAxis;   // axle per wheel (smallestAxis)
+    std::vector<int>       m_wheelIdx;
+    std::vector<int>       m_tireIdx;
+    std::vector<glm::vec3> m_spinPivot;
+    std::vector<glm::vec3> m_spinAxis;
 
     struct PartInfo
     {
         int       idx{-1};
         glm::vec3 pivot{0};
-        glm::vec3 axle{1, 0, 0};  // spin axis in object space
+        glm::vec3 axle{1, 0, 0};
     };
 
-    PartInfo m_bodyPart, m_antennaPart;  // wheels
+    PartInfo m_bodyPart, m_antennaPart;
 
-    glm::vec3 m_roverEuler{0.0f};  // use y for yaw
+    glm::vec3 m_roverEuler{0.0f};
     glm::vec3 m_followOffset{0.0f, 1.2f, 4.0f};
 
     glm::vec3 m_roverPos{0.0f, 0.23f, 4.0f};
     glm::mat4 m_roverRot{1.0f};
-    float     m_wheelAngle{0.0f};  // radians
-    float     m_wheelSpeed{2.5f};  // test speed
+    float     m_wheelAngle{0.0f};
+    float     m_wheelSpeed{2.5f};
     glm::mat4 m_roverImportFix = glm::rotate(glm::mat4(1.0f), -glm::half_pi<float>(), glm::vec3(1, 0, 0));
 
     float m_wheelRadius{0.35f};
@@ -836,14 +830,11 @@ class Application
     float m_tapStep{0.08f};
     float m_spinImpulse{0.0f};
 
-    // motion
-    float m_linearVel{0.0f};  // units/s
-    float m_accel{3.0f};      // units/s^2
+    float m_linearVel{0.0f};
+    float m_accel{3.0f};
 
-    // wheels
-    float m_wheelAngularVel{0.0f};  // rad/s
+    float m_wheelAngularVel{0.0f};
 
-    // helpers
     static glm::mat4 aboutPivot(const glm::vec3& p, const glm::mat4& R)
     {
         return glm::translate(glm::mat4(1), p) * R * glm::translate(glm::mat4(1), -p);
