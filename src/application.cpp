@@ -74,13 +74,19 @@ class Application
         }
 
         // ---- classify rover parts robustly ----
+        auto toLower = [](std::string s)
+        {
+            std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+            return s;
+        };
+
         struct TmpPart
         {
             int       idx;
             glm::vec3 pivot;
             glm::vec3 extent;
         };
-        std::vector<TmpPart> wheels, tires;
+        std::vector<TmpPart> foundWheels, foundTires;
 
         auto bounds   = [&](const GPUMesh& m) { return m.bounds(); };
         auto extentOf = [&](const GPUMesh& m)
@@ -104,24 +110,30 @@ class Application
 
         for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
         {
-            const std::string& n = m_roverMeshes[i].name();
-            if (n.find("wheel") != std::string::npos)
+            std::string n   = toLower(m_roverMeshes[i].name());
+            glm::vec3   ext = extentOf(m_roverMeshes[i]);
+
+            bool isWheelName = n.find("wheel") != std::string::npos && n.find("body_wheel") == std::string::npos;
+            bool isTireName  = n.find("tire") != std::string::npos;
+            bool isAntenna   = n.find("antenna") != std::string::npos && n.find("antennae") == std::string::npos;
+
+            if (isWheelName)
             {
-                wheels.push_back({i, m_roverMeshes[i].center(), extentOf(m_roverMeshes[i])});
+                foundWheels.push_back({i, m_roverMeshes[i].center(), ext});
                 continue;
             }
-            if (n.find("tire") != std::string::npos)
+            if (isTireName)
             {
-                tires.push_back({i, m_roverMeshes[i].center(), extentOf(m_roverMeshes[i])});
+                foundTires.push_back({i, m_roverMeshes[i].center(), ext});
                 continue;
             }
-            if (n.find("antenna") != std::string::npos)
+            if (isAntenna && antennaIdx < 0)
             {
                 antennaIdx = i;
                 continue;
             }
-            // candidate for body: pick largest remaining piece
-            float v = vol(extentOf(m_roverMeshes[i]));
+
+            float v = vol(ext);
             if (v > bestBodyVol)
             {
                 bestBodyVol = v;
@@ -135,47 +147,53 @@ class Application
         m_antennaPart.idx   = antennaIdx;
         m_antennaPart.pivot = (antennaIdx >= 0) ? m_roverMeshes[antennaIdx].center() : glm::vec3(0);
 
-        // take every wheel found
-        m_wheels.clear();
-        for (auto& w : wheels)
-            m_wheels.push_back({w.idx, w.pivot, smallestAxis(w.extent)});
+        m_wheelIdx.clear();
+        m_tireIdx.clear();
+        m_spinPivot.clear();
+        m_spinAxis.clear();
 
-        // pair each with nearest tire
-        m_tires.clear();
-        std::vector<TmpPart> tiresPool = tires;  // copy; we will erase from it
-        for (auto& w : wheels)
+        // collect wheels
+        for (auto& w : foundWheels)
+        {
+            m_wheelIdx.push_back(w.idx);
+            m_spinPivot.push_back(w.pivot);
+            m_spinAxis.push_back(smallestAxis(w.extent));
+        }
+
+        // nearest tire per wheel; tire pivot = wheel pivot
+        auto pool = foundTires;
+        for (auto& w : foundWheels)
         {
             int   best   = -1;
             float bestD2 = std::numeric_limits<float>::max();
-            for (int i = 0; i < (int)tiresPool.size(); ++i)
+            for (int j = 0; j < (int)pool.size(); ++j)
             {
-                glm::vec3 d  = tiresPool[i].pivot - w.pivot;
+                glm::vec3 d  = pool[j].pivot - w.pivot;
                 float     d2 = glm::dot(d, d);
                 if (d2 < bestD2)
                 {
                     bestD2 = d2;
-                    best   = i;
+                    best   = j;
                 }
             }
             if (best >= 0)
             {
-                m_tires.push_back(tiresPool[best].idx);
-                tiresPool.erase(tiresPool.begin() + best);
+                m_tireIdx.push_back(pool[best].idx);
+                pool.erase(pool.begin() + best);
             }
             else
             {
-                m_tires.push_back(-1);
+                m_tireIdx.push_back(-1);
             }
         }
 
-        // allocate per-frame matrices
-        mM_wheels.assign(m_wheels.size(), glm::mat4(1));
-        mM_tires.assign(m_wheels.size(), glm::mat4(1));
+        // one matrix per submesh
+        mM_rover.assign(m_roverMeshes.size(), glm::mat4(1));
 
         // debug
-        std::cout << "Wheel count: " << m_wheels.size() << "\n";
-        for (size_t i = 0; i < m_wheels.size(); ++i)
-            std::cout << " wheel mesh idx " << m_wheels[i].idx << " tire idx " << m_tires[i] << "\n";
+        std::cout << "Wheel count: " << m_wheelIdx.size() << "\n";
+        for (size_t i = 0; i < m_wheelIdx.size(); ++i)
+            std::cout << " wheel mesh idx " << m_wheelIdx[i] << " tire idx " << m_tireIdx[i] << "\n";
 
         std::vector<std::string> cubemapFaces = {"resources/skybox/right.png", "resources/skybox/left.png",
                                                  "resources/skybox/top.png",   "resources/skybox/bottom.png",
@@ -330,15 +348,8 @@ class Application
                     mesh.draw(m_shadowShader, false);
                 }
 
-                drawPartShadow(lightIndex, mM_body, m_bodyPart.idx);
-                drawPartShadow(lightIndex, mM_antenna, m_antennaPart.idx);
-                for (size_t i = 0; i < m_wheels.size(); ++i)
-                {
-                    drawPartShadow(lightIndex, mM_wheels[i], m_wheels[i].idx);
-                    int t = m_tires[i];
-                    if (t >= 0)
-                        drawPartShadow(lightIndex, mM_tires[i], t);
-                }
+                for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
+                    drawPartShadow(lightIndex, mM_rover[i], i);
 
                 glBindVertexArray(0);
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -387,15 +398,8 @@ class Application
                 glDisable(GL_BLEND);
             }
 
-            drawPartLit(mM_body, m_bodyPart.idx);
-            drawPartLit(mM_antenna, m_antennaPart.idx);
-            for (size_t i = 0; i < m_wheels.size(); ++i)
-            {
-                drawPartLit(mM_wheels[i], m_wheels[i].idx);
-                int t = m_tires[i];
-                if (t >= 0)
-                    drawPartLit(mM_tires[i], t);
-            }
+            for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
+                drawPartLit(mM_rover[i], i);
 
             // Render base meshes
             for (GPUMesh& mesh : m_baseMeshes)
@@ -595,18 +599,41 @@ class Application
 
     void updateRoverControls()
     {
-        constexpr float move = 0.05f;
-        constexpr float turn = 0.01f;
+        constexpr float move = 0.05f, turn = 0.01f;
+
         if (m_window.isKeyPressed(GLFW_KEY_LEFT))
             m_roverYaw += turn;
         if (m_window.isKeyPressed(GLFW_KEY_RIGHT))
             m_roverYaw -= turn;
-        glm::vec3 f = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
-        if (m_window.isKeyPressed(GLFW_KEY_UP))
+
+        glm::vec3 f      = glm::vec3(sin(m_roverYaw), 0, cos(m_roverYaw));
+        glm::vec3 before = m_roverPos;
+
+        bool upNow   = m_window.isKeyPressed(GLFW_KEY_UP);
+        bool downNow = m_window.isKeyPressed(GLFW_KEY_DOWN);
+
+        if (upNow)
             m_roverPos += f * move;
-        if (m_window.isKeyPressed(GLFW_KEY_DOWN))
+        if (downNow)
             m_roverPos -= f * move;
-        m_roverRot = glm::rotate(glm::mat4(1.0f), m_roverYaw, glm::vec3(0, 1, 0));
+
+        // edge-tap impulse
+        if (m_prevUp && !upNow)
+        {
+            m_roverPos += f * m_tapStep;
+        }
+        if (m_prevDown && !downNow)
+        {
+            m_roverPos -= f * m_tapStep;
+        }
+
+        m_prevUp   = upNow;
+        m_prevDown = downNow;
+
+        // signed distance advanced this frame
+        m_stepDelta = glm::dot(m_roverPos - before, f);
+
+        m_roverRot = glm::rotate(glm::mat4(1), m_roverYaw, glm::vec3(0, 1, 0));
     }
 
     void imgui()
@@ -722,25 +749,27 @@ class Application
 
     void buildRoverMatrices(float time, float dt)
     {
-        float delta    = glm::length(m_roverPos - m_prevRoverPos);
-        m_prevRoverPos = m_roverPos;
-        if (delta > 1e-5f)
-            m_wheelAngle += delta / m_wheelRadius;
+        // consume whatever step happened this frame, including tap impulse
+        if (std::abs(m_stepDelta) > 0.0f)
+            m_wheelAngle += m_stepDelta / m_wheelRadius;
 
-        glm::mat4 Mrover = glm::translate(glm::mat4(1), m_roverPos) * m_roverRot * m_roverImportFix;
+        const glm::mat4 Mrover = glm::translate(glm::mat4(1), m_roverPos) * m_roverRot * m_roverImportFix;
 
-        mM_body = Mrover;
-        mM_antenna =
-            Mrover
-            * aboutPivot(m_antennaPart.pivot, glm::rotate(glm::mat4(1), 0.2f * sinf(time * 6.0f), glm::vec3(0, 0, 1)));
+        for (size_t i = 0; i < mM_rover.size(); ++i)
+            mM_rover[i] = Mrover;
 
-        for (size_t i = 0; i < m_wheels.size(); ++i)
+        // keep antenna rigid
+        if (m_antennaPart.idx >= 0)
+            mM_rover[m_antennaPart.idx] = Mrover;
+
+        for (size_t i = 0; i < m_wheelIdx.size(); ++i)
         {
-            const auto& w = m_wheels[i];
-            glm::mat4   Mw =
-                Mrover * aboutPivot(w.pivot, glm::rotate(glm::mat4(1), -m_wheelAngle, glm::normalize(w.axle)));
-            mM_wheels[i] = Mw;
-            mM_tires[i]  = Mw;
+            const int wi = m_wheelIdx[i], ti = m_tireIdx[i];
+            glm::mat4 spin =
+                aboutPivot(m_spinPivot[i], glm::rotate(glm::mat4(1), -m_wheelAngle, glm::normalize(m_spinAxis[i])));
+            mM_rover[wi] = Mrover * spin;
+            if (ti >= 0)
+                mM_rover[ti] = Mrover * spin;
         }
     }
 
@@ -768,6 +797,12 @@ class Application
     glm::vec3 m_ufoPos{5.0f, 3.0f, -5.0f};
     glm::mat4 m_ufoRot{1.0f};
 
+    std::vector<glm::mat4> mM_rover;
+    std::vector<int>       m_wheelIdx;   // submesh indices that spin
+    std::vector<int>       m_tireIdx;    // matching tire submesh index or -1
+    std::vector<glm::vec3> m_spinPivot;  // pivot per wheel (use wheel center)
+    std::vector<glm::vec3> m_spinAxis;   // axle per wheel (smallestAxis)
+
     struct PartInfo
     {
         int       idx{-1};
@@ -775,16 +810,15 @@ class Application
         glm::vec3 axle{1, 0, 0};  // spin axis in object space
     };
 
-    std::vector<PartInfo>  m_wheels;
-    std::vector<int>       m_tires;
-    std::vector<glm::mat4> mM_wheels;
-    std::vector<glm::mat4> mM_tires;
+    std::vector<glm::mat4>             mM_wheels;
+    std::vector<glm::mat4>             mM_tires;
+    std::unordered_map<int, glm::mat4> m_partM;
 
     PartInfo m_bodyPart, m_antennaPart;
     PartInfo m_FL, m_FR, m_BL, m_BR;                              // wheels
     int      m_FL_t = -1, m_FR_t = -1, m_BL_t = -1, m_BR_t = -1;  // tire indices
 
-    glm::vec3 m_roverPos{0.0f, 0.5f, 4.0f};
+    glm::vec3 m_roverPos{0.0f, 0.23f, 4.0f};
     glm::mat4 m_roverRot{1.0f};
     float     m_wheelAngle{0.0f};  // radians
     float     m_wheelSpeed{2.5f};  // test speed
@@ -797,6 +831,14 @@ class Application
 
     glm::vec3 m_prevRoverPos{m_roverPos};
     float     m_wheelRadius{0.35f};
+
+    bool  m_prevUp{false}, m_prevDown{false};
+    float m_tapStep{0.05f};
+
+    std::vector<glm::vec3> m_tirePivot;
+
+    bool  m_isDriving{false};
+    float m_stepDelta{0.0f};
 
     // helpers
     static glm::mat4 aboutPivot(const glm::vec3& p, const glm::mat4& R)
