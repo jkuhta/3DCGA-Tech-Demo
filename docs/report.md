@@ -82,7 +82,17 @@ TODO: add screenshots
 
 https://tools.wwwtyro.net/space-3d/index.html#animationSpeed=0&fov=127.09417040358746&nebulae=true&pointStars=true&resolution=1024&seed=77jttzgu2gow&stars=true&sun=true
 https://sketchfab.com/3d-models/mars-base-2bc6660c63b24158bdded20ff5d2235e
+TODO
 
+### FX. Procedural generated terrain
+
+valueNoise vs Perlin noise
+FBM
+different textures for different heights: https://www.lotpixel.com/texture-library/ground-textures?credit=free&page=4
+flat terrain near the base
+gentle assymetry (one side mountains one side sea)
+https://adrianb.io/2014/08/09/perlinnoise.html
+https://iquilezles.org/articles/fbm/
 ---
 
 ## Demo Video

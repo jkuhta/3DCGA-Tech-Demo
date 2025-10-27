@@ -1,6 +1,7 @@
 #include "terrain.h"
 #include <cmath>
 #include <iostream>
+#include <random>
 
 static void accumulateTangents(Mesh& mesh)
 {
@@ -47,7 +48,8 @@ Terrain::Terrain(TerrainParameters params)
     : m_subdivisions(params.subdivisions),
       m_tileSize(params.tileSize),
       m_renderDistance(params.renderDistance),
-      m_textureScale(params.textureScale)
+      m_textureScale(params.textureScale),
+      m_useProceduralTerrain(params.useProceduralTerrain)
 
 {
 }
@@ -79,12 +81,146 @@ void Terrain::render(const Shader& shader)
 
 void Terrain::setParameters(TerrainParameters params)
 {
-    m_subdivisions   = params.subdivisions;
-    m_tileSize       = params.tileSize;
-    m_renderDistance = params.renderDistance;
-    m_textureScale   = params.textureScale;
-    m_generated      = false;
+    m_subdivisions         = params.subdivisions;
+    m_tileSize             = params.tileSize;
+    m_renderDistance       = params.renderDistance;
+    m_textureScale         = params.textureScale;
+    m_useProceduralTerrain = params.useProceduralTerrain;
+    m_generated            = false;
     m_tiles.clear();
+}
+
+float rand2D(int x, int z)
+{
+    // simple pseudo-random generator
+    return glm::fract(sin(x * 127.1f + z * 311.7f) * 43758.5453f);
+}
+
+static int perm[512];
+
+static void initPerm()
+{
+    static bool initialized = false;
+    if (initialized)
+        return;
+    initialized = true;
+
+    int p[256];
+    for (int i = 0; i < 256; ++i)
+        p[i] = i;
+
+    std::shuffle(std::begin(p), std::end(p), std::default_random_engine(1337));
+
+    for (int i = 0; i < 512; ++i)
+        perm[i] = p[i & 255];
+}
+
+float valueNoise(float x, float z)
+{
+    int   ix = static_cast<int>(std::floor(x));
+    int   iz = static_cast<int>(std::floor(z));
+    float fx = x - ix;
+    float fz = z - iz;
+
+    // Random values at corners
+    float v00 = rand2D(ix, iz);
+    float v10 = rand2D(ix + 1, iz);
+    float v01 = rand2D(ix, iz + 1);
+    float v11 = rand2D(ix + 1, iz + 1);
+
+    // Smooth interpolation
+    float u = fx * fx * (3.0f - 2.0f * fx);
+    float v = fz * fz * (3.0f - 2.0f * fz);
+
+    float low  = glm::mix(v00, v10, u);
+    float high = glm::mix(v01, v11, u);
+    return glm::mix(low, high, v);
+}
+
+// Fade function as defined by Ken Perlin
+static float fade(float t)
+{
+    return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+// Linear interpolation
+static float lerp(float a, float b, float t)
+{
+    return a + t * (b - a);
+}
+
+static float grad(int hash, float x, float y)
+{
+    int   h = hash & 3;
+    float u = h < 2 ? x : y;
+    float v = h < 2 ? y : x;
+    return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
+}
+
+static float perlin2D(float x, float y)
+{
+    initPerm();
+
+    int X = static_cast<int>(std::floor(x)) & 255;
+    int Y = static_cast<int>(std::floor(y)) & 255;
+
+    x -= std::floor(x);
+    y -= std::floor(y);
+
+    float u = fade(x);
+    float v = fade(y);
+
+    int aa = perm[X + perm[Y]];
+    int ab = perm[X + perm[Y + 1]];
+    int ba = perm[X + 1 + perm[Y]];
+    int bb = perm[X + 1 + perm[Y + 1]];
+
+    float res =
+        lerp(lerp(grad(aa, x, y), grad(ba, x - 1, y), u), lerp(grad(ab, x, y - 1), grad(bb, x - 1, y - 1), u), v);
+
+    return (res + 1.0f) * 0.5f;
+}
+
+// Fractal Brownian Motion
+static float fbm(float x, float z)
+{
+    float total       = 0.0f;
+    float amplitude   = 1.3f;
+    float frequency   = 0.030f;
+    float persistence = 0.5f;
+
+    for (int i = 0; i < 6; ++i)
+    {
+        total += perlin2D(x * frequency, z * frequency) * amplitude;
+        frequency *= 2.0f;
+        amplitude *= persistence;
+    }
+
+    return total;
+}
+
+float Terrain::getTerrainHeight(float x, float z, bool useProceduralTerrain)
+{
+    if (!useProceduralTerrain)
+        return 0.0f;
+
+    float distance = glm::length(glm::vec2(x, z));
+
+    // FBM with Perlin noise
+    float baseHeight = fbm(x, z) * 10.0f;
+
+    // Flat valley in center
+    const float flatRadius = 10.0f;
+    const float fadeRadius = 30.0f;
+
+    // Compute smooth radial transition factor
+    float t = glm::clamp((distance - flatRadius) / fadeRadius, 0.0f, 1.0f);
+    t       = t * t * (3.0f - 2.0f * t);  // smoothstep
+
+    // Add a gentle asymmetry: slightly higher on +x side
+    float bias = x * 0.3f;
+
+    return glm::mix(0.0f, baseHeight + bias, t);
 }
 
 GPUMesh Terrain::createTileMesh(int gridX, int gridZ)
@@ -103,10 +239,9 @@ GPUMesh Terrain::createTileMesh(int gridX, int gridZ)
             Vertex v;
             float  worldX = offsetX + x * step;
             float  worldZ = offsetZ + z * step;
-            v.position    = glm::vec3(worldX, 0.0f, worldZ);
-            v.normal      = glm::vec3(0.0f, 1.0f, 0.0f);
-
-            v.texCoord = glm::vec2(worldX / m_textureScale, worldZ / m_textureScale);
+            v.position    = glm::vec3(worldX, getTerrainHeight(worldX, worldZ, m_useProceduralTerrain), worldZ);
+            v.normal      = glm::vec3(0.0f);
+            v.texCoord    = glm::vec2(worldX / m_textureScale, worldZ / m_textureScale);
 
             mesh.vertices.push_back(v);
         }
@@ -125,6 +260,28 @@ GPUMesh Terrain::createTileMesh(int gridX, int gridZ)
             mesh.triangles.emplace_back(topLeft, bottomLeft, topRight);
             mesh.triangles.emplace_back(topRight, bottomLeft, bottomRight);
         }
+    }
+
+    // Compute normals
+    for (auto& triangle : mesh.triangles)
+    {
+        Vertex& v0 = mesh.vertices[triangle[0]];
+        Vertex& v1 = mesh.vertices[triangle[1]];
+        Vertex& v2 = mesh.vertices[triangle[2]];
+
+        glm::vec3 edge1  = v1.position - v0.position;
+        glm::vec3 edge2  = v2.position - v0.position;
+        glm::vec3 normal = glm::normalize(glm::cross(edge1, edge2));
+
+        v0.normal += normal;
+        v1.normal += normal;
+        v2.normal += normal;
+    }
+
+    // Normalize all vertex normals
+    for (auto& v : mesh.vertices)
+    {
+        v.normal = glm::normalize(v.normal);
     }
 
     accumulateTangents(mesh);

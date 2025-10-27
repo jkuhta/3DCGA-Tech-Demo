@@ -3,6 +3,7 @@ in vec3 fragPosition;
 in vec3 fragNormal;
 in vec2 fragTexCoord;
 in mat3 fragTBN;
+in float vHeight;
 
 layout(std140) uniform Material// Must match the GPUMaterial defined in src/mesh.h
 {
@@ -16,6 +17,7 @@ layout(std140) uniform Material// Must match the GPUMaterial defined in src/mesh
 
 uniform bool useNormalMap;
 uniform sampler2D normalMap;
+uniform sampler2D normalMap2;
 uniform float normalStrength;
 uniform bool normalFlipY;
 
@@ -34,11 +36,12 @@ uniform mat4 lightMVP[NR_POINT_LIGHTS];
 
 uniform bool useShadows;
 uniform sampler2D texShadow[NR_POINT_LIGHTS];
-uniform float offset = 0.0001;
+uniform float offset = 0.000015;
 
 uniform vec3 viewPos;
 uniform bool useDiffuse;
 uniform sampler2D colorMap;
+uniform sampler2D colorMap2;
 uniform bool hasTexCoords;
 uniform bool useMaterial;
 uniform int  shadingMode;// 0=Default, 1=Lambert, 2=Phong, 3=Blinn
@@ -48,15 +51,44 @@ layout(location = 0) out vec4 fragColor;
 const float PI = 3.14159265359;
 
 vec3 computeAlbedo() {
-    return (hasTexCoords && !useMaterial) ? texture(colorMap, fragTexCoord).rgb : kd;
+    if (hasTexCoords && !useMaterial) {
+
+        vec2 tex1UV = fragTexCoord * 2.5;// apply different scale for tex1
+        vec2 tex2UV  = fragTexCoord;
+
+        float blendFactor = smoothstep(0, 5.0, vHeight);
+
+        vec4 tex1Color = texture(colorMap, tex1UV);
+        vec4 tex2Color  = texture(colorMap2, tex2UV);
+
+        if (vHeight < 0.0)
+        return vec3(0.6, 0.6, 0.8);
+
+        return mix(tex1Color.rgb, tex2Color.rgb, blendFactor);
+    }
+    return kd;
 }
 
 vec3 mapNormal() {
-    vec3 n = texture(normalMap, fragTexCoord).rgb * 2.0 - 1.0;
-    if (normalFlipY) n.g = -n.g;
-    n = normalize(mix(vec3(0, 0, 1), n, normalStrength));
-    return normalize(fragTBN * n);
+
+    vec2 normalUV1 = fragTexCoord * 5.0;
+    vec2 normalUV2 = fragTexCoord * 1;
+
+    vec3 n1 = texture(normalMap, normalUV1).rgb * 2.0 - 1.0;
+    vec3 n2 = texture(normalMap2, normalUV2).rgb * 2.0 - 1.0;
+
+    float blendFactor = smoothstep(1.0, 5.0, vHeight);
+
+    if (normalFlipY) {
+        n1.g = -n1.g;
+        n2.g = -n2.g;
+    }
+
+    vec3 blendedNormal = normalize(mix(n1, n2, blendFactor));
+    blendedNormal = normalize(fragTBN * mix(vec3(0, 0, 1), blendedNormal, normalStrength));
+    return blendedNormal;
 }
+
 
 float lambertTerm(vec3 n, vec3 l) {
     return max(dot(n, l), 0.0);
@@ -128,7 +160,7 @@ float shadow(vec3 normal, int lightIndex)
 void main() {
     vec3 normal = normalize(fragNormal);
 
-    if (useNormalMap && hasTexCoords)
+    if (useNormalMap)
     normal = mapNormal();
     vec3 viewDir = normalize(viewPos - fragPosition);
     vec3 albedo = computeAlbedo();
