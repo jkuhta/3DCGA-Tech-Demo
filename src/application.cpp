@@ -745,6 +745,21 @@ class Application
         glm::vec3 f = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
         m_roverPos += f * (m_linearVel * dt);
 
+        {
+            constexpr float sampleAhead  = 0.5f;
+            constexpr float rideHeight   = 0.23f;
+            constexpr float heightSmooth = 0.20f;
+            constexpr float maxYStep     = 0.25f;
+
+            glm::vec3 fwd     = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
+            float     sampleX = m_roverPos.x + fwd.x * sampleAhead;
+            float     sampleZ = m_roverPos.z + fwd.z * sampleAhead;
+            float     groundY = Terrain::getTerrainHeight(sampleX, sampleZ, m_terrainParameters.useProceduralTerrain);
+            float     targetY = groundY + rideHeight;
+            float     dy      = glm::clamp(targetY - m_roverPos.y, -maxYStep, maxYStep);
+            m_roverPos.y      = glm::mix(m_roverPos.y, m_roverPos.y + dy, heightSmooth);
+        }
+
         if (upPrev && !upNow)
             m_spinImpulse += tapDistance;
         if (downPrev && !downNow)
@@ -753,8 +768,7 @@ class Application
         downPrev = downNow;
 
         m_wheelAngularVel = m_linearVel / m_wheelRadius;
-
-        m_roverEuler.y = m_roverYaw;
+        m_roverEuler.y    = m_roverYaw;
     }
 
     void buildRoverMatrices(float time, float dt)
@@ -834,6 +848,9 @@ class Application
     float m_accel{3.0f};
 
     float m_wheelAngularVel{0.0f};
+
+    float m_roverRideHeight   = 0.23f;
+    float m_roverHeightSmooth = 0.20f;
 
     static glm::mat4 aboutPivot(const glm::vec3& p, const glm::mat4& R)
     {
