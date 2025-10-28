@@ -44,7 +44,8 @@ struct Mesh
     // A triangle contains a triplet of values corresponding to the indices of the 3 vertices in the vertices array.
     std::vector<glm::uvec3> triangles;
 
-    Material material;
+    Material    material;
+    std::string name;
 };
 
 struct LoadMeshSettings

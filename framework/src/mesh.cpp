@@ -11,12 +11,12 @@ DISABLE_WARNINGS_POP()
 #include <cassert>
 #include <exception>
 #include <iostream>
+#include <map>
 #include <numeric>
 #include <span>
 #include <stack>
 #include <string>
 #include <tuple>
-#include <map>
 
 static void centerAndScaleToUnitMesh(std::span<Mesh> meshes);
 
@@ -70,19 +70,34 @@ std::vector<Mesh> loadMesh(const std::filesystem::path& file, const LoadMeshSett
     }
 
     std::vector<Mesh> out;
-    for (const auto& shape : inShapes) {
+    for (size_t shapeIdx = 0; shapeIdx < inShapes.size(); ++shapeIdx) {
+        const auto& shape = inShapes[shapeIdx];
         assert(shape.mesh.indices.size() % 3 == 0);
+
+        std::vector<int> matIds = shape.mesh.material_ids;
+        if (matIds.empty())
+            matIds.assign(shape.mesh.indices.size() / 3, -1);
 
         size_t startTriangle = 0;
         auto prevMaterialID = shape.mesh.material_ids[0];
+
+        auto baseName = !shape.name.empty()
+            ? shape.name
+            : ("shape_" + std::to_string(shapeIdx));
+
+        int chunk = 0;
         for (size_t endTriangle = 0; endTriangle < shape.mesh.indices.size() / 3; ++endTriangle) {
+
             // tinyobjloader does not automatically split the mesh into smaller sub meshes according to material so we have to do it ourselves.
-            if (endTriangle == shape.mesh.indices.size() / 3 - 1)
-                ++endTriangle; // End of the tinyobj.shape; write remaining mesh.
-            else if (shape.mesh.material_ids[endTriangle] == prevMaterialID)
+            bool atEnd = (endTriangle == matIds.size() - 1);
+            bool same = (matIds[endTriangle] == prevMaterialID);
+            if (!atEnd && same)
                 continue;
-            else
-                prevMaterialID = shape.mesh.material_ids[endTriangle];
+            if (!same)
+                prevMaterialID = matIds[endTriangle];
+
+            if (atEnd)
+                ++endTriangle;
 
             Mesh mesh;
             using CacheKey = std::tuple<uint32_t, uint32_t, uint32_t>;
@@ -97,7 +112,7 @@ std::vector<Mesh> loadMesh(const std::filesystem::path& file, const LoadMeshSett
                 glm::uvec3 triangle;
                 for (unsigned j = 0; j < 3; j++) {
                     const auto& tinyObjIndex = shape.mesh.indices[i + j];
-                    Vertex vertex{
+                    Vertex vertex {
                         .position = construct_vec3(&inAttrib.vertices[3 * tinyObjIndex.vertex_index]),
                         .normal = glm::vec3(0),
                         .texCoord = glm::vec2(0)
@@ -109,7 +124,7 @@ std::vector<Mesh> loadMesh(const std::filesystem::path& file, const LoadMeshSett
                     if (tinyObjIndex.texcoord_index != -1 && !inAttrib.texcoords.empty())
                         vertex.texCoord = glm::vec2(inAttrib.texcoords[2 * tinyObjIndex.texcoord_index + 0], inAttrib.texcoords[2 * tinyObjIndex.texcoord_index + 1]);
 
-                    const CacheKey cacheKey{ tinyObjIndex.vertex_index, tinyObjIndex.normal_index, tinyObjIndex.texcoord_index };
+                    const CacheKey cacheKey { tinyObjIndex.vertex_index, tinyObjIndex.normal_index, tinyObjIndex.texcoord_index };
                     if (auto iter = vertexCache.find(cacheKey); settings.cacheVertices && iter != std::end(vertexCache)) {
                         // Already visited this vertex? Reuse it!
                         triangle[j] = iter->second;
@@ -138,6 +153,10 @@ std::vector<Mesh> loadMesh(const std::filesystem::path& file, const LoadMeshSett
                 mesh.material.transparency = objMaterial.dissolve;
             }
 
+            std::string matName = "default";
+            if (materialID >= 0 && materialID < (int)inMaterials.size() && !inMaterials[materialID].name.empty())
+                matName = inMaterials[materialID].name;
+            mesh.name = baseName + "/" + matName + "_chunk" + std::to_string(chunk++);
             out.push_back(std::move(mesh));
 
             startTriangle = endTriangle;

@@ -1,0 +1,103 @@
+# 3ds Max Wavefront OBJ Exporter v0.97b - (c)2007 guruware
+# File Created: 15.03.2012 13:35:58
+
+newmtl body
+    Ns 150.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.35 0.35 0.38
+    Kd 0.75 0.75 0.80
+    Ks 0.60 0.60 0.65
+    Ke 0.00 0.00 0.00
+    map_Kd 14014_moon_rover_body_diff.jpg
+    # map_bump 14014_moon_rover_body_norm.jpg
+    # map_Pr 14014_moon_rover_body_rough.jpg
+
+newmtl Tire
+    Ns 30.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.02 0.02 0.02
+    Kd 0.38 0.38 0.38
+    Ks 0.10 0.10 0.10
+    Ke 0.00 0.00 0.00
+    # map_Kd 14014_Moon_Rover_tire_diff.jpg
+    # map_bump 14014_Moon_Rover_tire_norm.jpg
+
+newmtl wheel
+    Ns 200.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.45 0.45 0.45
+    Kd 0.80 0.80 0.85
+    Ks 0.90 0.90 0.90
+    Ke 0.00 0.00 0.00
+    # map_Kd 14014_Moon_Rover_wheel_diff.jpg
+
+newmtl antennae
+    Ns 400.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.7 0.7 0.7
+    Kd 0.9 0.9 0.9
+    Ks 1.0 1.0 1.0
+    Ke 0.00 0.00 0.00
+    map_Kd 14014_moon_rover_antennae_diff.jpg
+
+newmtl Solar_panel
+    Ns 300.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.05 0.08 0.12
+    Kd 0.1 0.2 0.35
+    Ks 0.8 0.9 1.0
+    Ke 0.00 0.00 0.00
+    # map_Kd 14014_Moon_Rover_Solar_panel_diff.jpg
+
+newmtl Camcorder
+    Ns 120.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.9 0.9 0.9
+    Kd 0.95 0.95 0.95
+    Ks 0.5 0.5 0.5
+    Ke 0.00 0.00 0.00
+    # map_Kd 14014_Moon_Rover_Camcorder_diff.jpg
+
+newmtl Camcorder1
+    Ns 150.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.7 0.7 0.7
+    Kd 0.85 0.85 0.85
+    Ks 0.45 0.45 0.45
+    Ke 0.00 0.00 0.00
+    map_Kd 14014_Moon_Rover_Camcorder1_diff.jpg
+
+newmtl tube
+    Ns 200.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.35 0.20 0.10
+    Kd 0.65 0.40 0.20
+    Ks 0.90 0.50 0.30
+    Ke 0.00 0.00 0.00
+    # map_Kd 14014_moon_rover_tube_diff.jpg
+
+newmtl wire
+    Ns 100.0000
+    Ni 1.5000
+    d 1.0000
+    illum 2
+    Ka 0.20 0.20 0.22
+    Kd 0.45 0.45 0.50
+    Ks 0.70 0.70 0.75
+    Ke 0.00 0.00 0.00

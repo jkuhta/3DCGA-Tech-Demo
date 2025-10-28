@@ -39,6 +39,7 @@ class Application
               "resources/terrain/Rugged_Natural_Stone_ljkfbjoqu_2k/Rugged_Natural_Stone_ljkfbjoqu_2k_Albedo.jpg"),
           m_worldCamera(&m_window, glm::vec3(-6.0f, 2.5f, 2.5f), -glm::vec3(-3.5f, 0.5f, 2.0f)),
           m_objectCamera(&m_window, glm::vec3(0.0f, 1.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f)),
+          m_carCamera(&m_window, m_roverPos + glm::vec3(0, 1.2f, 4.0f), m_roverPos),
           m_activeCamera(&m_worldCamera),
           m_terrain(m_terrainParameters)
 
@@ -62,8 +63,122 @@ class Application
                     onMouseReleased(button, mods);
             });
 
-        m_ufoMeshes  = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/ufo/flying_Disk_flying.obj", true);
-        m_baseMeshes = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/environment/MarsBase.obj");
+        m_ufoMeshes   = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/ufo/flying_Disk_flying.obj", true);
+        m_baseMeshes  = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/environment/MarsBase.obj");
+        m_roverMeshes = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/rover/14014_Moon_Rover_V1_l1.obj", true);
+
+        auto toLower = [](std::string s)
+        {
+            std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+            return s;
+        };
+
+        struct TmpPart
+        {
+            int       idx;
+            glm::vec3 pivot;
+            glm::vec3 extent;
+        };
+        std::vector<TmpPart> foundWheels, foundTires;
+
+        auto bounds   = [&](const GPUMesh& m) { return m.bounds(); };
+        auto extentOf = [&](const GPUMesh& m)
+        {
+            auto b = bounds(m);
+            return b.max - b.min;
+        };
+        auto vol          = [&](glm::vec3 e) { return e.x * e.y * e.z; };
+        auto smallestAxis = [](glm::vec3 e)
+        {
+            if (e.x <= e.y && e.x <= e.z)
+                return glm::vec3(1, 0, 0);
+            if (e.y <= e.x && e.y <= e.z)
+                return glm::vec3(0, 1, 0);
+            return glm::vec3(0, 0, 1);
+        };
+
+        int   antennaIdx  = -1;
+        float bestBodyVol = -1.0f;
+        int   bestBodyIdx = -1;
+
+        for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
+        {
+            std::string n   = toLower(m_roverMeshes[i].name());
+            glm::vec3   ext = extentOf(m_roverMeshes[i]);
+
+            bool isWheelName = n.find("wheel") != std::string::npos && n.find("body_wheel") == std::string::npos;
+            bool isTireName  = n.find("tire") != std::string::npos;
+            bool isAntenna   = n.find("antenna") != std::string::npos && n.find("antennae") == std::string::npos;
+
+            if (isWheelName)
+            {
+                foundWheels.push_back({i, m_roverMeshes[i].center(), ext});
+                continue;
+            }
+            if (isTireName)
+            {
+                foundTires.push_back({i, m_roverMeshes[i].center(), ext});
+                continue;
+            }
+            if (isAntenna && antennaIdx < 0)
+            {
+                antennaIdx = i;
+                continue;
+            }
+
+            float v = vol(ext);
+            if (v > bestBodyVol)
+            {
+                bestBodyVol = v;
+                bestBodyIdx = i;
+            }
+        }
+
+        m_bodyPart.idx   = bestBodyIdx;
+        m_bodyPart.pivot = (bestBodyIdx >= 0) ? m_roverMeshes[bestBodyIdx].center() : glm::vec3(0);
+
+        m_antennaPart.idx   = antennaIdx;
+        m_antennaPart.pivot = (antennaIdx >= 0) ? m_roverMeshes[antennaIdx].center() : glm::vec3(0);
+
+        m_wheelIdx.clear();
+        m_tireIdx.clear();
+        m_spinPivot.clear();
+        m_spinAxis.clear();
+
+        for (auto& w : foundWheels)
+        {
+            m_wheelIdx.push_back(w.idx);
+            m_spinPivot.push_back(w.pivot);
+            m_spinAxis.push_back(smallestAxis(w.extent));
+        }
+
+        auto pool = foundTires;
+        for (auto& w : foundWheels)
+        {
+            int   best   = -1;
+            float bestD2 = std::numeric_limits<float>::max();
+            for (int j = 0; j < (int)pool.size(); ++j)
+            {
+                glm::vec3 d  = pool[j].pivot - w.pivot;
+                float     d2 = glm::dot(d, d);
+                if (d2 < bestD2)
+                {
+                    bestD2 = d2;
+                    best   = j;
+                }
+            }
+            if (best >= 0)
+            {
+                m_tireIdx.push_back(pool[best].idx);
+                pool.erase(pool.begin() + best);
+            }
+            else
+            {
+                m_tireIdx.push_back(-1);
+            }
+        }
+
+        mM_rover.assign(m_roverMeshes.size(), glm::mat4(1));
 
         std::vector<std::string> cubemapFaces = {"resources/skybox/right.png", "resources/skybox/left.png",
                                                  "resources/skybox/top.png",   "resources/skybox/bottom.png",
@@ -72,6 +187,7 @@ class Application
         m_skyboxVAO                           = Skybox::createSkyboxVAO();
 
         m_objectCamera.setFollowTarget(&m_meshPosition, &m_meshRotation);
+        m_carCamera.setFollowTarget(&m_roverPos, &m_roverEuler);
 
         try
         {
@@ -157,6 +273,11 @@ class Application
             // Use ImGui for easy input/output of ints, floats, strings, etc...
             imgui();
 
+            float t  = (float)glfwGetTime();
+            float dt = 1.0f / 60.0f;  // or compute real delta
+            updateRoverControls(dt);
+            buildRoverMatrices(t, dt);
+
             // Clear the screen
             glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -212,6 +333,9 @@ class Application
                     mesh.draw(m_shadowShader, false);
                 }
 
+                for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
+                    drawPartShadow(lightIndex, mM_rover[i], i);
+
                 glBindVertexArray(0);
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
             }
@@ -258,6 +382,9 @@ class Application
 
                 glDisable(GL_BLEND);
             }
+
+            for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
+                drawPartLit(mM_rover[i], i);
 
             // Render base meshes
             for (GPUMesh& mesh : m_baseMeshes)
@@ -386,6 +513,7 @@ class Application
             m_selectedViewpoint = 0;
             m_worldCamera.setUserInteraction(true);
             m_objectCamera.setUserInteraction(false);
+            m_carCamera.setUserInteraction(false);
             m_activeCamera = &m_worldCamera;
         }
         else if (key == GLFW_KEY_2)
@@ -393,15 +521,28 @@ class Application
             m_selectedViewpoint = 1;
             m_worldCamera.setUserInteraction(false);
             m_objectCamera.setUserInteraction(true);
+            m_carCamera.setUserInteraction(false);
             m_activeCamera = &m_objectCamera;
         }
         else if (key == GLFW_KEY_3)
-            m_shadingMode = 0;
+        {
+            m_selectedViewpoint = 2;
+            m_worldCamera.setUserInteraction(false);
+            m_objectCamera.setUserInteraction(false);
+            m_carCamera.setUserInteraction(true);
+            m_activeCamera = &m_carCamera;
+        }
+        if (key == GLFW_KEY_UP)
+            m_spinImpulse += m_tapStep;
+        if (key == GLFW_KEY_DOWN)
+            m_spinImpulse -= m_tapStep;
         else if (key == GLFW_KEY_4)
-            m_shadingMode = 1;
+            m_shadingMode = 0;
         else if (key == GLFW_KEY_5)
-            m_shadingMode = 2;
+            m_shadingMode = 1;
         else if (key == GLFW_KEY_6)
+            m_shadingMode = 2;
+        else if (key == GLFW_KEY_7)
             m_shadingMode = 3;
     }
 
@@ -459,19 +600,28 @@ class Application
     {
         ImGui::Begin("Window");
 
-        const char* viewpoints[] = {"World View", "Object View"};
-        ImGui::Combo("Viewpoint", &m_selectedViewpoint, viewpoints, 2);
+        const char* viewpoints[] = {"World View", "Object View", "Rover View"};
+        ImGui::Combo("Viewpoint", &m_selectedViewpoint, viewpoints, 3);
         if (m_selectedViewpoint == 0)
         {
             m_worldCamera.setUserInteraction(true);
             m_objectCamera.setUserInteraction(false);
+            m_carCamera.setUserInteraction(false);
             m_activeCamera = &m_worldCamera;
         }
-        else
+        else if (m_selectedViewpoint == 1)
         {
             m_worldCamera.setUserInteraction(false);
             m_objectCamera.setUserInteraction(true);
+            m_carCamera.setUserInteraction(false);
             m_activeCamera = &m_objectCamera;
+        }
+        else
+        {  // 2 = Car View
+            m_worldCamera.setUserInteraction(false);
+            m_objectCamera.setUserInteraction(false);
+            m_carCamera.setUserInteraction(true);
+            m_activeCamera = &m_carCamera;
         }
         ImGui::Separator();
 
@@ -500,6 +650,11 @@ class Application
         ImGui::Text("Terrain");
         ImGui::Checkbox("Wireframe", &m_wire_frame_enabled);
         ImGui::Checkbox("Use Texture", &m_useTexture);
+
+        ImGui::Separator();
+        ImGui::Text("Rover");
+        ImGui::DragFloat3("Rover pos", &m_roverPos[0], 0.05f);
+        ImGui::SliderFloat("Wheel speed", &m_wheelSpeed, 0.0f, 10.0f);
         ImGui::Checkbox("Use Procedural generated terrain", &m_terrainParameters.useProceduralTerrain);
         ImGui::SliderFloat("Texture Scale", &m_terrainParameters.textureScale, 1.0f, 100.0f);
 
@@ -539,6 +694,117 @@ class Application
         glUniform3fv(sh.getUniformLocation("viewPos"), 1, glm::value_ptr(m_activeCamera->cameraPos()));
     }
 
+    void drawPartLit(const glm::mat4& M, int meshIdx)
+    {
+        if (meshIdx < 0)
+            return;
+        glm::mat4 mvp = m_projectionMatrix * m_activeCamera->viewMatrix() * M;
+        glm::mat3 nrm = glm::inverseTranspose(glm::mat3(M));
+        bindAndSetup(m_litShader, mvp, M, nrm);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTex);
+        glUniform1i(m_litShader.getUniformLocation("skybox"), 0);
+
+        glUniform1i(m_litShader.getUniformLocation("hasTexCoords"), GL_FALSE);
+        glUniform1i(m_litShader.getUniformLocation("useMaterial"), GL_TRUE);
+        glUniform1i(m_litShader.getUniformLocation("useEnvironmentalMapping"), m_useEnvironmentalMapping);
+        glUniform1i(m_litShader.getUniformLocation("useNormalMap"), GL_FALSE);
+        glUniform1i(m_litShader.getUniformLocation("hasTangents"), GL_FALSE);
+
+        glBindVertexArray(m_roverMeshes[meshIdx].getVAO());
+        m_roverMeshes[meshIdx].draw(m_litShader, true);
+    }
+
+    void updateRoverControls(float dt)
+    {
+        constexpr float turn        = 1.5f;
+        constexpr float maxSpeed    = 1.5f;
+        constexpr float tapDistance = 0.12f;
+
+        if (m_window.isKeyPressed(GLFW_KEY_LEFT))
+            m_roverYaw += turn * dt;
+        if (m_window.isKeyPressed(GLFW_KEY_RIGHT))
+            m_roverYaw -= turn * dt;
+
+        bool        upNow    = m_window.isKeyPressed(GLFW_KEY_UP);
+        bool        downNow  = m_window.isKeyPressed(GLFW_KEY_DOWN);
+        static bool upPrev   = false;
+        static bool downPrev = false;
+
+        float desired = (upNow ? maxSpeed : 0.0f) + (downNow ? -maxSpeed : 0.0f);
+
+        float dv      = desired - m_linearVel;
+        float maxStep = m_accel * dt;
+        if (dv > maxStep)
+            dv = maxStep;
+        if (dv < -maxStep)
+            dv = -maxStep;
+        m_linearVel += dv;
+
+        glm::vec3 f = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
+        m_roverPos += f * (m_linearVel * dt);
+
+        {
+            constexpr float sampleAhead  = 0.5f;
+            constexpr float rideHeight   = 0.23f;
+            constexpr float heightSmooth = 0.20f;
+            constexpr float maxYStep     = 0.25f;
+
+            glm::vec3 fwd     = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
+            float     sampleX = m_roverPos.x + fwd.x * sampleAhead;
+            float     sampleZ = m_roverPos.z + fwd.z * sampleAhead;
+            float     groundY = Terrain::getTerrainHeight(sampleX, sampleZ, m_terrainParameters.useProceduralTerrain);
+            float     targetY = groundY + rideHeight;
+            float     dy      = glm::clamp(targetY - m_roverPos.y, -maxYStep, maxYStep);
+            m_roverPos.y      = glm::mix(m_roverPos.y, m_roverPos.y + dy, heightSmooth);
+        }
+
+        if (upPrev && !upNow)
+            m_spinImpulse += tapDistance;
+        if (downPrev && !downNow)
+            m_spinImpulse += -tapDistance;
+        upPrev   = upNow;
+        downPrev = downNow;
+
+        m_wheelAngularVel = m_linearVel / m_wheelRadius;
+        m_roverEuler.y    = m_roverYaw;
+    }
+
+    void buildRoverMatrices(float time, float dt)
+    {
+        float tapAngle = m_spinImpulse / m_wheelRadius;
+        m_spinImpulse  = 0.0f;
+
+        m_wheelAngle += m_wheelAngularVel * dt + tapAngle;
+
+        m_roverRot             = glm::rotate(glm::mat4(1), m_roverYaw, glm::vec3(0, 1, 0));
+        const glm::mat4 Mrover = glm::translate(glm::mat4(1), m_roverPos) * m_roverRot * m_roverImportFix;
+
+        for (size_t i = 0; i < mM_rover.size(); ++i)
+            mM_rover[i] = Mrover;
+
+        for (size_t i = 0; i < m_wheelIdx.size(); ++i)
+        {
+            const int wi = m_wheelIdx[i], ti = m_tireIdx[i];
+            glm::mat4 spin =
+                aboutPivot(m_spinPivot[i], glm::rotate(glm::mat4(1), -m_wheelAngle, glm::normalize(m_spinAxis[i])));
+            mM_rover[wi] = Mrover * spin;
+            if (ti >= 0)
+                mM_rover[ti] = Mrover * spin;
+        }
+    }
+
+    void drawPartShadow(int lightIndex, const glm::mat4& M, int meshIdx)
+    {
+        if (meshIdx < 0)
+            return;
+        glm::mat4 lightMVP = m_lightSpaceMatrices[lightIndex] * M;
+        glUniformMatrix4fv(m_shadowShader.getUniformLocation("mvpMatrix"), 1, GL_FALSE, glm::value_ptr(lightMVP));
+        glBindVertexArray(m_roverMeshes[meshIdx].getVAO());
+        m_roverMeshes[meshIdx].draw(m_shadowShader, false);
+    }
+
    private:
     Window m_window;
 
@@ -546,6 +812,50 @@ class Application
     bool m_useTexture              = true;
     bool m_useEnvironmentalMapping = true;
     bool m_useDiffuseInSpecular    = true;
+
+    float m_roverYaw{0.0f};
+
+    std::vector<glm::mat4> mM_rover;
+    std::vector<int>       m_wheelIdx;
+    std::vector<int>       m_tireIdx;
+    std::vector<glm::vec3> m_spinPivot;
+    std::vector<glm::vec3> m_spinAxis;
+
+    struct PartInfo
+    {
+        int       idx{-1};
+        glm::vec3 pivot{0};
+        glm::vec3 axle{1, 0, 0};
+    };
+
+    PartInfo m_bodyPart, m_antennaPart;
+
+    glm::vec3 m_roverEuler{0.0f};
+    glm::vec3 m_followOffset{0.0f, 1.2f, 4.0f};
+
+    glm::vec3 m_roverPos{0.0f, 0.23f, 4.0f};
+    glm::mat4 m_roverRot{1.0f};
+    float     m_wheelAngle{0.0f};
+    float     m_wheelSpeed{2.5f};
+    glm::mat4 m_roverImportFix = glm::rotate(glm::mat4(1.0f), -glm::half_pi<float>(), glm::vec3(1, 0, 0));
+
+    float m_wheelRadius{0.35f};
+
+    float m_tapStep{0.08f};
+    float m_spinImpulse{0.0f};
+
+    float m_linearVel{0.0f};
+    float m_accel{3.0f};
+
+    float m_wheelAngularVel{0.0f};
+
+    float m_roverRideHeight   = 0.23f;
+    float m_roverHeightSmooth = 0.20f;
+
+    static glm::mat4 aboutPivot(const glm::vec3& p, const glm::mat4& R)
+    {
+        return glm::translate(glm::mat4(1), p) * R * glm::translate(glm::mat4(1), -p);
+    }
 
     // Shader for default rendering and for depth rendering
     Shader m_defaultShader;
@@ -557,11 +867,13 @@ class Application
 
     std::vector<GPUMesh> m_ufoMeshes;
     std::vector<GPUMesh> m_baseMeshes;
-    Texture              m_terrainTexture;
-    Texture              m_terrainTexture2;
-    bool                 m_useMaterial{true};
-    glm::vec3            m_meshPosition{0.0f, 1.5f, 0.0f};
-    glm::vec3            m_meshRotation{0.0f, 0.0f, 0.0f};
+    std::vector<GPUMesh> m_roverMeshes;
+
+    Texture   m_terrainTexture;
+    Texture   m_terrainTexture2;
+    bool      m_useMaterial{true};
+    glm::vec3 m_meshPosition{0.0f, 1.5f, 0.0f};
+    glm::vec3 m_meshRotation{0.0f, 0.0f, 0.0f};
 
     unsigned int m_cubemapTex;
     unsigned int m_skyboxVAO;
@@ -582,8 +894,10 @@ class Application
     glm::mat4 m_lightSpaceMatrices[2];
 
     // Viewpoints
-    Camera  m_worldCamera;
-    Camera  m_objectCamera;
+    Camera m_worldCamera;
+    Camera m_objectCamera;
+    Camera m_carCamera;
+
     Camera* m_activeCamera;
     int     m_selectedViewpoint{0};  // 0 = World, 1 = Object
 
