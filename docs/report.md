@@ -80,7 +80,7 @@ TODO: add screenshots
 
 ### F5. Environmental mapping
 
-https://tools.wwwtyro.net/space-3d/index.html#animationSpeed=0&fov=127.09417040358746&nebulae=true&pointStars=true&resolution=1024&seed=77jttzgu2gow&stars=true&sun=true
+https://tools.wwwtyro.net/space-3d/index.html#animationSpeed=1&fov=80&nebulae=true&pointStars=true&resolution=1024&seed=1ku1w9tim0u8&stars=true&sun=false
 https://sketchfab.com/3d-models/mars-base-2bc6660c63b24158bdded20ff5d2235e
 TODO
 
@@ -93,6 +93,10 @@ flat terrain near the base
 gentle assymetry (one side mountains one side sea)
 https://adrianb.io/2014/08/09/perlinnoise.html
 https://iquilezles.org/articles/fbm/
+
+### F. Day Night cycle
+sun movement - trigonometry
+skybox blending
 ---
 
 ## Demo Video

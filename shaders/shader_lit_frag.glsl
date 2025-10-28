@@ -21,9 +21,11 @@ uniform sampler2D normalMap2;
 uniform float normalStrength;
 uniform bool normalFlipY;
 
-uniform samplerCube skybox;
+uniform samplerCube skyboxDay;
+uniform samplerCube skyboxNight;
 uniform mat4 skyboxRotation;
 uniform bool useEnvironmentalMapping;
+uniform float skyboxBlendFactor;// 0 = night, 1 = day
 
 struct Light {
     vec3 position;
@@ -126,7 +128,11 @@ vec3 reflection(vec3 n, vec3 i) {
     vec3 R = reflect(i, n);
     vec3 rotatedR = mat3(skyboxRotation) * R;
 
-    return texture(skybox, rotatedR).rgb;
+    vec4 dayColor   = texture(skyboxDay, rotatedR).rgba;
+    vec4 nightColor = texture(skyboxNight, rotatedR).rgba;
+    vec4 skyboxColor       = mix(nightColor, dayColor, skyboxBlendFactor);
+
+    return skyboxColor.rgb;
 }
 
 float shadow(vec3 normal, int lightIndex)
@@ -224,7 +230,7 @@ void main() {
         finalColor += color * 0.5;
     }
 
-    if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * ks * 0.5;// TODO - should use proper reflection parameter instead of ks + add refraction
+    if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * ks * 0.8;// TODO - should use proper reflection parameter instead of ks + add refraction
 
     if (hasTexCoords || useMaterial) { fragColor = vec4(clamp(finalColor, 0.0, 1.0), transparency); }
     else { fragColor = vec4(normal, 1); }
