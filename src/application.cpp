@@ -5,6 +5,8 @@
 // Can't wait for modules to fix this stuff...
 #include <framework/disable_all_warnings.h>
 
+#include <ranges>
+
 #include "camera.h"
 #include "skybox.h"
 #include "stb/stb_image.h"
@@ -180,11 +182,15 @@ class Application
 
         mM_rover.assign(m_roverMeshes.size(), glm::mat4(1));
 
-        std::vector<std::string> cubemapFaces = {"resources/skybox/right.png", "resources/skybox/left.png",
-                                                 "resources/skybox/top.png",   "resources/skybox/bottom.png",
-                                                 "resources/skybox/front.png", "resources/skybox/back.png"};
-        m_cubemapTex                          = Skybox::loadCubemap(cubemapFaces);
-        m_skyboxVAO                           = Skybox::createSkyboxVAO();
+        std::vector<std::string> cubemapFacesDay   = {"resources/skybox/day/right.png", "resources/skybox/day/left.png",
+                                                      "resources/skybox/day/top.png",   "resources/skybox/day/bottom.png",
+                                                      "resources/skybox/day/front.png", "resources/skybox/day/back.png"};
+        std::vector<std::string> cubemapFacesNight = {
+            "resources/skybox/night/right.png",  "resources/skybox/night/left.png",  "resources/skybox/night/top.png",
+            "resources/skybox/night/bottom.png", "resources/skybox/night/front.png", "resources/skybox/night/back.png"};
+        m_cubemapTexDay   = Skybox::loadCubemap(cubemapFacesDay);
+        m_cubemapTexNight = Skybox::loadCubemap(cubemapFacesNight);
+        m_skyboxVAO       = Skybox::createSkyboxVAO();
 
         m_objectCamera.setFollowTarget(&m_meshPosition, &m_meshRotation);
         m_carCamera.setFollowTarget(&m_roverPos, &m_roverEuler);
@@ -210,6 +216,11 @@ class Application
             skyboxBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/skybox_vert.glsl");
             skyboxBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/skybox_frag.glsl");
             m_skyboxShader = skyboxBuilder.build();
+
+            ShaderBuilder lightBuilder;
+            lightBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/light_vert.glsl");
+            lightBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/light_frag.glsl");
+            m_lightShader = lightBuilder.build();
 
             // Any new shaders can be added below in similar fashion.
             // ==> Don't forget to reconfigure CMake when you do!
@@ -289,10 +300,32 @@ class Application
                 glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);  // * this renders the triangles as wireframe
             }
 
-            // --- Calculate lightSpace matrices
-            for (int lightIndex = 0; lightIndex < 2; lightIndex++)
+            // --- Day / Night Cycle (change lights positions) ---
             {
-                glm::mat4 lightProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.5f, 100.0f);
+                if (m_animateDayCycle)
+                    m_daytime += m_daytimeSpeed;
+                if (m_daytime > 1.0f)
+                    m_daytime -= 1.0f;
+
+                // Sun 1
+                float phi0           = m_daytime * 2.0f * glm::pi<float>();
+                float x0             = m_lights[0].distanceFromOrigin * std::cos(phi0);
+                float z0             = m_lights[0].distanceFromOrigin * std::sin(phi0);
+                float y0             = m_lights[0].distanceFromOrigin * std::sin(phi0 * 0.5f);
+                m_lights[0].position = glm::vec3(x0, y0, z0);
+
+                // Sun 2 (slight offset)
+                float phi1           = m_daytime * 2.0f * glm::pi<float>() + glm::radians(30.0f);
+                float x1             = m_lights[1].distanceFromOrigin * std::cos(phi1);
+                float z1             = m_lights[1].distanceFromOrigin * std::sin(phi1);
+                float y1             = m_lights[1].distanceFromOrigin * std::sin(phi1 * 0.5f);
+                m_lights[1].position = glm::vec3(x1, y1, z1);
+            }
+
+            // --- Calculate lightSpace matrices
+            for (int lightIndex = 0; lightIndex < 2; ++lightIndex)
+            {
+                glm::mat4 lightProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 100.0f);
                 glm::mat4 lightView = glm::lookAt(m_lights[lightIndex].position, glm::vec3(0.0f), glm::vec3(0, 1, 0));
                 m_lightSpaceMatrices[lightIndex] = lightProjection * lightView;
             }
@@ -336,6 +369,18 @@ class Application
                 for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
                     drawPartShadow(lightIndex, mM_rover[i], i);
 
+                for (const auto& meshPtr : m_terrain.getTiles() | std::views::values)
+                {
+                    GPUMesh* mesh = meshPtr.get();
+
+                    glm::mat4 model    = m_modelMatrix;
+                    glm::mat4 lightMVP = m_lightSpaceMatrices[lightIndex] * model;
+                    glUniformMatrix4fv(m_shadowShader.getUniformLocation("mvpMatrix"), 1, GL_FALSE,
+                                       glm::value_ptr(lightMVP));
+                    glBindVertexArray(mesh->getVAO());
+                    mesh->draw(m_shadowShader, false);
+                }
+
                 glBindVertexArray(0);
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
             }
@@ -355,11 +400,6 @@ class Application
 
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                glActiveTexture(GL_TEXTURE0);
-                glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTex);
-                glUniform1i(m_litShader.getUniformLocation("skybox"), 0);
-                glUniformMatrix4fv(m_litShader.getUniformLocation("skyboxRotation"), 1, GL_FALSE,
-                                   glm::value_ptr(skyboxRotation));
 
                 if (mesh.hasTextureCoords())
                 {
@@ -393,12 +433,6 @@ class Application
                 glm::mat3 normalModelMatrix = glm::inverseTranspose(glm::mat3(m_modelMatrix));
 
                 bindAndSetup(m_litShader, mvpMatrix, m_modelMatrix, normalModelMatrix);
-                glActiveTexture(GL_TEXTURE0);
-                glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTex);
-                glUniform1i(m_litShader.getUniformLocation("skybox"), 0);
-                glUniformMatrix4fv(m_litShader.getUniformLocation("skyboxRotation"), 1, GL_FALSE,
-                                   glm::value_ptr(skyboxRotation));
-
                 if (mesh.hasTextureCoords())
                 {
                     // m_terrainTexture.bind(
@@ -459,8 +493,10 @@ class Application
             }
 
             // Render skybox
+            if (m_useSkybox)
             {
                 glm::mat4 skyboxView = glm::mat4(glm::mat3(m_activeCamera->viewMatrix())) * skyboxRotation;
+                float t = glm::clamp(std::sin((m_daytime - 0.25f) * 2.0f * glm::pi<float>()) * 0.5f + 0.5f, 0.0f, 1.0f);
 
                 glDepthMask(GL_FALSE);
                 glDepthFunc(GL_LEQUAL);
@@ -470,10 +506,15 @@ class Application
                 glUniformMatrix4fv(m_skyboxShader.getUniformLocation("view"), 1, GL_FALSE, glm::value_ptr(skyboxView));
                 glUniformMatrix4fv(m_skyboxShader.getUniformLocation("projection"), 1, GL_FALSE,
                                    glm::value_ptr(m_projectionMatrix));
-                glUniform1i(m_skyboxShader.getUniformLocation("skybox"), 0);
+                glUniform1f(m_skyboxShader.getUniformLocation("skyboxBlendFactor"), t);
 
                 glActiveTexture(GL_TEXTURE0);
-                glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTex);
+                glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTexDay);
+                glUniform1i(m_skyboxShader.getUniformLocation("skyboxDay"), 0);
+
+                glActiveTexture(GL_TEXTURE1);
+                glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTexNight);
+                glUniform1i(m_skyboxShader.getUniformLocation("skyboxNight"), 1);
 
                 glBindVertexArray(m_skyboxVAO);
                 glDrawArrays(GL_TRIANGLES, 0, 36);
@@ -481,6 +522,27 @@ class Application
 
                 glDepthMask(GL_TRUE);
                 glDepthFunc(GL_LESS);
+            }
+
+            if (m_showDebugLights)
+            {
+                glDepthFunc(GL_LEQUAL);
+                glDepthMask(GL_TRUE);
+                glDisable(GL_BLEND);
+                m_lightShader.bind();
+                for (int lightIndex = 0; lightIndex < 2; ++lightIndex)
+                {
+                    const glm::vec4 clipPos = m_projectionMatrix * m_activeCamera->viewMatrix()
+                                              * glm::vec4(m_lights[lightIndex].position, 1.0f);
+
+                    glPointSize(4000.0f);
+                    glUniform4fv(m_lightShader.getUniformLocation("pos"), 1, glm::value_ptr(clipPos));
+                    glUniform3fv(m_lightShader.getUniformLocation("color"), 1,
+                                 glm::value_ptr(m_lights[lightIndex].color));
+                    glBindVertexArray(m_skyboxVAO);
+                    glDrawArrays(GL_POINTS, 0, 1);
+                    glBindVertexArray(0);
+                }
             }
 
             // Disable wireframe rendering after loop
@@ -627,9 +689,10 @@ class Application
 
         ImGui::Text("Lights");
         ImGui::DragFloat3("Light pos", &m_lights[0].position[0], 0.05f);
-        ImGui::ColorEdit3("Light color", &m_lights[0].color[0]);
+        ImGui::ColorEdit3("Light color", &m_lights[0].defaultColor[0]);
         ImGui::DragFloat3("Light 2 pos", &m_lights[1].position[0], 0.05f);
-        ImGui::ColorEdit3("Light 2 color", &m_lights[1].color[0]);
+        ImGui::ColorEdit3("Light 2 color", &m_lights[1].defaultColor[0]);
+        ImGui::Checkbox("Show Debug Lights", &m_showDebugLights);
         ImGui::Separator();
 
         ImGui::Text("Shading");
@@ -662,6 +725,13 @@ class Application
         {
             m_terrain.setParameters(m_terrainParameters);
         }
+
+        ImGui::Separator();
+        ImGui::Checkbox("Use Skybox", &m_useSkybox);
+
+        ImGui::Separator();
+        ImGui::Checkbox("Animate Day / Night Cycle", &m_animateDayCycle);
+        ImGui::SliderFloat("Day Time", &m_daytime, 0.0f, 1.0f);
         ImGui::End();
     }
 
@@ -671,6 +741,20 @@ class Application
         glUniformMatrix4fv(sh.getUniformLocation("mvpMatrix"), 1, GL_FALSE, glm::value_ptr(mvp));
         glUniformMatrix4fv(sh.getUniformLocation("modelMatrix"), 1, GL_FALSE, glm::value_ptr(model));
         glUniformMatrix3fv(sh.getUniformLocation("normalModelMatrix"), 1, GL_FALSE, glm::value_ptr(normal));
+
+        glm::mat4 skyboxRotation =
+            glm::rotate(glm::mat4(1.0f), glm::radians(m_skyboxRotation), glm::vec3(0.0f, 1.0f, 0.0f));
+        float t = glm::clamp(std::sin((m_daytime - 0.25f) * 2.0f * glm::pi<float>()) * 0.5f + 0.5f, 0.0f, 1.0f);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTexDay);
+        glUniform1i(m_litShader.getUniformLocation("skyboxDay"), 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTexNight);
+        glUniform1i(m_litShader.getUniformLocation("skyboxNight"), 1);
+        glUniformMatrix4fv(m_litShader.getUniformLocation("skyboxRotation"), 1, GL_FALSE,
+                           glm::value_ptr(skyboxRotation));
+        glUniform1f(m_litShader.getUniformLocation("skyboxBlendFactor"), t);
 
         for (int lightIndex = 0; lightIndex < 2; lightIndex++)
         {
@@ -701,10 +785,6 @@ class Application
         glm::mat4 mvp = m_projectionMatrix * m_activeCamera->viewMatrix() * M;
         glm::mat3 nrm = glm::inverseTranspose(glm::mat3(M));
         bindAndSetup(m_litShader, mvp, M, nrm);
-
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_CUBE_MAP, m_cubemapTex);
-        glUniform1i(m_litShader.getUniformLocation("skybox"), 0);
 
         glUniform1i(m_litShader.getUniformLocation("hasTexCoords"), GL_FALSE);
         glUniform1i(m_litShader.getUniformLocation("useMaterial"), GL_TRUE);
@@ -875,23 +955,28 @@ class Application
     glm::vec3 m_meshPosition{0.0f, 1.5f, 0.0f};
     glm::vec3 m_meshRotation{0.0f, 0.0f, 0.0f};
 
-    unsigned int m_cubemapTex;
+    unsigned int m_cubemapTexDay;
+    unsigned int m_cubemapTexNight;
     unsigned int m_skyboxVAO;
-    unsigned int m_cubemapVAO;
     float        m_skyboxRotation = 0.0f;
+    bool         m_useSkybox      = true;
 
     // Lights
     struct Light
     {
         glm::vec3 position;
         glm::vec3 color;
+        glm::vec3 defaultColor;
         bool      is_spotlight;
-        glm::vec3 direction;
+        float     distanceFromOrigin;
     };
     std::vector<Light> m_lights = {
-        {glm::vec3(0.4f, 20.2f, 10.2f) * 2.5f, glm::vec3(0.77f, 1.0f, 0.90f), false, glm::vec3(0.0f, 0.0f, 0.0f)},
-        {glm::vec3(-20.4f, 15.2f, 20.2f) * 2.5f, glm::vec3(0.95f, 0.78f, 0.97f), false, glm::vec3(0.0f, 0.0f, 0.0f)}};
+        {glm::vec3(0.4f, 20.2f, 10.2f), glm::vec3(0.77f, 1.0f, 0.90f), glm::vec3(0.77f, 1.0f, 0.90f), false, 40.0f},
+        {glm::vec3(-20.4f, 15.2f, 20.2f), glm::vec3(0.95f, 0.78f, 0.97f), glm::vec3(0.95f, 0.78f, 0.97f), false,
+         40.0f}};
     glm::mat4 m_lightSpaceMatrices[2];
+
+    bool m_showDebugLights = false;
 
     // Viewpoints
     Camera m_worldCamera;
@@ -925,6 +1010,10 @@ class Application
     GLuint m_shadowTextures[2];
     int    m_shadowWidth = 4096 * 2;
     bool   m_useShadows  = true;
+
+    float m_daytime         = 0.5f;     // range 0..1, represents progress of day
+    float m_daytimeSpeed    = 0.0001f;  // increment per frame
+    bool  m_animateDayCycle = false;    // animate day cycle
 };
 
 int main()

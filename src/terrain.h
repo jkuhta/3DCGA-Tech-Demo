@@ -26,6 +26,7 @@ class Terrain
     void setParameters(TerrainParameters params);
 
     static float getTerrainHeight(float x, float z, bool useProceduralTerrain);
+    const std::map<std::pair<int, int>, std::unique_ptr<GPUMesh>>& getTiles() const { return m_tiles; }
 
    private:
     int   m_subdivisions;
