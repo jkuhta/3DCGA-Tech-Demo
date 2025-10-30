@@ -11,6 +11,8 @@
 #include "skybox.h"
 #include "stb/stb_image.h"
 #include "terrain.h"
+#include "rover_controller.h"
+#include "ufo_controller.h"
 DISABLE_WARNINGS_PUSH()
 #include <glad/glad.h>
 // Include glad before glfw3
@@ -27,7 +29,6 @@ DISABLE_WARNINGS_POP()
 #include <functional>
 #include <iostream>
 #include <vector>
-#include "SmoothPath.h"
 
 class Application
 {
@@ -42,7 +43,7 @@ class Application
               "resources/terrain/Rugged_Natural_Stone_ljkfbjoqu_2k/Rugged_Natural_Stone_ljkfbjoqu_2k_Albedo.jpg"),
           m_worldCamera(&m_window, glm::vec3(-6.0f, 2.5f, 2.5f), -glm::vec3(-3.5f, 0.5f, 2.0f)),
           m_objectCamera(&m_window, glm::vec3(0.0f, 1.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f)),
-          m_carCamera(&m_window, m_roverPos + glm::vec3(0, 1.2f, 4.0f), m_roverPos),
+          m_carCamera(&m_window, glm::vec3(0.0f, 1.2f, 4.0f), glm::vec3(0.0f, 0.0f, 0.0f)),
           m_activeCamera(&m_worldCamera),
           m_terrain(m_terrainParameters)
 
@@ -70,118 +71,7 @@ class Application
         m_baseMeshes  = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/environment/MarsBase.obj");
         m_roverMeshes = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/rover/14014_Moon_Rover_V1_l1.obj", true);
 
-        auto toLower = [](std::string s)
-        {
-            std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
-            return s;
-        };
-
-        struct TmpPart
-        {
-            int       idx;
-            glm::vec3 pivot;
-            glm::vec3 extent;
-        };
-        std::vector<TmpPart> foundWheels, foundTires;
-
-        auto bounds   = [&](const GPUMesh& m) { return m.bounds(); };
-        auto extentOf = [&](const GPUMesh& m)
-        {
-            auto b = bounds(m);
-            return b.max - b.min;
-        };
-        auto vol          = [&](glm::vec3 e) { return e.x * e.y * e.z; };
-        auto smallestAxis = [](glm::vec3 e)
-        {
-            if (e.x <= e.y && e.x <= e.z)
-                return glm::vec3(1, 0, 0);
-            if (e.y <= e.x && e.y <= e.z)
-                return glm::vec3(0, 1, 0);
-            return glm::vec3(0, 0, 1);
-        };
-
-        int   antennaIdx  = -1;
-        float bestBodyVol = -1.0f;
-        int   bestBodyIdx = -1;
-
-        for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
-        {
-            std::string n   = toLower(m_roverMeshes[i].name());
-            glm::vec3   ext = extentOf(m_roverMeshes[i]);
-
-            bool isWheelName = n.find("wheel") != std::string::npos && n.find("body_wheel") == std::string::npos;
-            bool isTireName  = n.find("tire") != std::string::npos;
-            bool isAntenna   = n.find("antenna") != std::string::npos && n.find("antennae") == std::string::npos;
-
-            if (isWheelName)
-            {
-                foundWheels.push_back({i, m_roverMeshes[i].center(), ext});
-                continue;
-            }
-            if (isTireName)
-            {
-                foundTires.push_back({i, m_roverMeshes[i].center(), ext});
-                continue;
-            }
-            if (isAntenna && antennaIdx < 0)
-            {
-                antennaIdx = i;
-                continue;
-            }
-
-            float v = vol(ext);
-            if (v > bestBodyVol)
-            {
-                bestBodyVol = v;
-                bestBodyIdx = i;
-            }
-        }
-
-        m_bodyPart.idx   = bestBodyIdx;
-        m_bodyPart.pivot = (bestBodyIdx >= 0) ? m_roverMeshes[bestBodyIdx].center() : glm::vec3(0);
-
-        m_antennaPart.idx   = antennaIdx;
-        m_antennaPart.pivot = (antennaIdx >= 0) ? m_roverMeshes[antennaIdx].center() : glm::vec3(0);
-
-        m_wheelIdx.clear();
-        m_tireIdx.clear();
-        m_spinPivot.clear();
-        m_spinAxis.clear();
-
-        for (auto& w : foundWheels)
-        {
-            m_wheelIdx.push_back(w.idx);
-            m_spinPivot.push_back(w.pivot);
-            m_spinAxis.push_back(smallestAxis(w.extent));
-        }
-
-        auto pool = foundTires;
-        for (auto& w : foundWheels)
-        {
-            int   best   = -1;
-            float bestD2 = std::numeric_limits<float>::max();
-            for (int j = 0; j < (int)pool.size(); ++j)
-            {
-                glm::vec3 d  = pool[j].pivot - w.pivot;
-                float     d2 = glm::dot(d, d);
-                if (d2 < bestD2)
-                {
-                    bestD2 = d2;
-                    best   = j;
-                }
-            }
-            if (best >= 0)
-            {
-                m_tireIdx.push_back(pool[best].idx);
-                pool.erase(pool.begin() + best);
-            }
-            else
-            {
-                m_tireIdx.push_back(-1);
-            }
-        }
-
-        mM_rover.assign(m_roverMeshes.size(), glm::mat4(1));
+        m_roverController.initialize(m_roverMeshes);
 
         std::vector<std::string> cubemapFacesDay   = {"resources/skybox/day/right.png", "resources/skybox/day/left.png",
                                                       "resources/skybox/day/top.png",   "resources/skybox/day/bottom.png",
@@ -194,9 +84,9 @@ class Application
         m_skyboxVAO       = Skybox::createSkyboxVAO();
 
         m_objectCamera.setFollowTarget(&m_meshPosition, &m_meshRotation);
-        m_carCamera.setFollowTarget(&m_roverPos, &m_roverEuler);
+        m_carCamera.setFollowTarget(&m_roverController.position(), &m_roverController.euler());
 
-        initUfoPath();
+        m_ufoController.initialize();
 
         try
         {
@@ -292,11 +182,9 @@ class Application
             // Use ImGui for easy input/output of ints, floats, strings, etc...
             imgui();
 
-            float t  = (float)glfwGetTime();
             float dt = 1.0f / 60.0f;  // or compute real delta
-            updateRoverControls(dt);
-            buildRoverMatrices(t, dt);
-            updateUfoPath(dt);
+            m_roverController.update(dt, m_window, m_terrainParameters.useProceduralTerrain);
+            m_ufoController.update(dt);
 
             // Clear the screen
             glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
@@ -366,8 +254,8 @@ class Application
                 // Render shadow map for moving UFO meshes
                 for (auto& mesh : m_ufoMeshes)
                 {
-                    glm::mat4 model = (m_ufoMode == UfoPathMode::Follow)
-                                          ? m_ufoModel
+                    glm::mat4 model = m_ufoController.isFollowing()
+                                          ? m_ufoController.modelMatrix()
                                           : glm::rotate(glm::translate(m_modelMatrix, m_meshPosition), m_meshRotation.y,
                                                         glm::vec3(0, 1, 0));
 
@@ -379,7 +267,7 @@ class Application
                 }
 
                 for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
-                    drawPartShadow(lightIndex, mM_rover[i], i);
+                    drawPartShadow(lightIndex, m_roverController.partMatrix(i), i);
 
                 for (const auto& meshPtr : m_terrain.getTiles() | std::views::values)
                 {
@@ -404,8 +292,8 @@ class Application
             // Render all UFO meshes
             for (GPUMesh& mesh : m_ufoMeshes)
             {
-                glm::mat4 model             = (m_ufoMode == UfoPathMode::Follow)
-                                                  ? m_ufoModel
+                glm::mat4 model             = m_ufoController.isFollowing()
+                                                  ? m_ufoController.modelMatrix()
                                                   : glm::rotate(glm::translate(m_modelMatrix, m_meshPosition), m_meshRotation.y,
                                                                 glm::vec3(0, 1, 0));
                 glm::mat4 mvpMatrix         = m_projectionMatrix * m_activeCamera->viewMatrix() * model;
@@ -438,7 +326,7 @@ class Application
             }
 
             for (int i = 0; i < (int)m_roverMeshes.size(); ++i)
-                drawPartLit(mM_rover[i], i);
+                drawPartLit(m_roverController.partMatrix(i), i);
 
             // Render base meshes
             for (GPUMesh& mesh : m_baseMeshes)
@@ -538,17 +426,7 @@ class Application
                 glDepthFunc(GL_LESS);
             }
 
-            if (m_drawPath && m_pathVAO && m_pathVertexCount > 0)
-            {
-                m_unlitShader.bind();
-                glm::mat4 mvp = m_projectionMatrix * m_activeCamera->viewMatrix();
-                glUniformMatrix4fv(m_unlitShader.getUniformLocation("uMVP"), 1, GL_FALSE, glm::value_ptr(mvp));
-                glUniform3f(m_unlitShader.getUniformLocation("uColor"), 1.0f, 0.3f, 0.1f);
-                glBindVertexArray(m_pathVAO);
-                glLineWidth(2.0f);
-                glDrawArrays(GL_LINE_STRIP, 0, m_pathVertexCount);
-                glBindVertexArray(0);
-            }
+            m_ufoController.renderPath(m_unlitShader, m_activeCamera->viewMatrix(), m_projectionMatrix);
 
             if (m_showDebugLights)
             {
@@ -620,11 +498,10 @@ class Application
             m_carCamera.setUserInteraction(true);
             m_activeCamera = &m_carCamera;
         }
-        if (key == GLFW_KEY_UP)
-            m_spinImpulse += m_tapStep;
-        if (key == GLFW_KEY_DOWN)
-            m_spinImpulse -= m_tapStep;
-        else if (key == GLFW_KEY_4)
+        if (key == GLFW_KEY_UP || key == GLFW_KEY_DOWN)
+            m_roverController.onKeyPressed(key);
+
+        if (key == GLFW_KEY_4)
             m_shadingMode = 0;
         else if (key == GLFW_KEY_5)
             m_shadingMode = 1;
@@ -736,26 +613,7 @@ class Application
         ImGui::Checkbox("Flip Normal Y", reinterpret_cast<bool*>(&m_normalFlipY));
 
         ImGui::Separator();
-        ImGui::Text("Smooth Path (UFO)");
-        ImGui::Checkbox("Draw path", &m_drawPath);
-        ImGui::SliderFloat("Path speed", &m_ufoPathSpeed, 0.0f, 15.0f);
-
-        ImGui::DragFloat3("Orbit center", &m_orbitCenter[0], 0.1f);
-        ImGui::DragFloat("Orbit radius", &m_orbitRadius, 0.1f, 1.0f, 100.0f);
-        ImGui::DragFloat("Orbit height", &m_orbitHeight, 0.05f, -10.0f, 10.0f);
-        if (ImGui::Button("Rebuild path"))
-        {
-            initUfoPath();
-        }
-
-        bool follow = m_ufoMode == UfoPathMode::Follow;
-        if (ImGui::Checkbox("UFO follows path", &follow))
-        {
-            if (follow)
-                enableUfoFollow();
-            else
-                disableUfoFollow();
-        }
+        m_ufoController.renderImGui();
 
         ImGui::Separator();
         ImGui::Text("Terrain");
@@ -763,9 +621,7 @@ class Application
         ImGui::Checkbox("Use Texture", &m_useTexture);
 
         ImGui::Separator();
-        ImGui::Text("Rover");
-        ImGui::DragFloat3("Rover pos", &m_roverPos[0], 0.05f);
-        ImGui::SliderFloat("Wheel speed", &m_wheelSpeed, 0.0f, 10.0f);
+        m_roverController.renderImGui();
         ImGui::Checkbox("Use Procedural generated terrain", &m_terrainParameters.useProceduralTerrain);
         ImGui::SliderFloat("Texture Scale", &m_terrainParameters.textureScale, 1.0f, 100.0f);
 
@@ -844,85 +700,6 @@ class Application
         m_roverMeshes[meshIdx].draw(m_litShader, true);
     }
 
-    void updateRoverControls(float dt)
-    {
-        constexpr float turn        = 1.5f;
-        constexpr float maxSpeed    = 1.5f;
-        constexpr float tapDistance = 0.12f;
-
-        if (m_window.isKeyPressed(GLFW_KEY_LEFT))
-            m_roverYaw += turn * dt;
-        if (m_window.isKeyPressed(GLFW_KEY_RIGHT))
-            m_roverYaw -= turn * dt;
-
-        bool        upNow    = m_window.isKeyPressed(GLFW_KEY_UP);
-        bool        downNow  = m_window.isKeyPressed(GLFW_KEY_DOWN);
-        static bool upPrev   = false;
-        static bool downPrev = false;
-
-        float desired = (upNow ? maxSpeed : 0.0f) + (downNow ? -maxSpeed : 0.0f);
-
-        float dv      = desired - m_linearVel;
-        float maxStep = m_accel * dt;
-        if (dv > maxStep)
-            dv = maxStep;
-        if (dv < -maxStep)
-            dv = -maxStep;
-        m_linearVel += dv;
-
-        glm::vec3 f = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
-        m_roverPos += f * (m_linearVel * dt);
-
-        {
-            constexpr float sampleAhead  = 0.5f;
-            constexpr float rideHeight   = 0.23f;
-            constexpr float heightSmooth = 0.20f;
-            constexpr float maxYStep     = 0.25f;
-
-            glm::vec3 fwd     = glm::vec3(sin(m_roverYaw), 0.0f, cos(m_roverYaw));
-            float     sampleX = m_roverPos.x + fwd.x * sampleAhead;
-            float     sampleZ = m_roverPos.z + fwd.z * sampleAhead;
-            float     groundY = Terrain::getTerrainHeight(sampleX, sampleZ, m_terrainParameters.useProceduralTerrain);
-            float     targetY = groundY + rideHeight;
-            float     dy      = glm::clamp(targetY - m_roverPos.y, -maxYStep, maxYStep);
-            m_roverPos.y      = glm::mix(m_roverPos.y, m_roverPos.y + dy, heightSmooth);
-        }
-
-        if (upPrev && !upNow)
-            m_spinImpulse += tapDistance;
-        if (downPrev && !downNow)
-            m_spinImpulse += -tapDistance;
-        upPrev   = upNow;
-        downPrev = downNow;
-
-        m_wheelAngularVel = m_linearVel / m_wheelRadius;
-        m_roverEuler.y    = m_roverYaw;
-    }
-
-    void buildRoverMatrices(float time, float dt)
-    {
-        float tapAngle = m_spinImpulse / m_wheelRadius;
-        m_spinImpulse  = 0.0f;
-
-        m_wheelAngle += m_wheelAngularVel * dt + tapAngle;
-
-        m_roverRot             = glm::rotate(glm::mat4(1), m_roverYaw, glm::vec3(0, 1, 0));
-        const glm::mat4 Mrover = glm::translate(glm::mat4(1), m_roverPos) * m_roverRot * m_roverImportFix;
-
-        for (size_t i = 0; i < mM_rover.size(); ++i)
-            mM_rover[i] = Mrover;
-
-        for (size_t i = 0; i < m_wheelIdx.size(); ++i)
-        {
-            const int wi = m_wheelIdx[i], ti = m_tireIdx[i];
-            glm::mat4 spin =
-                aboutPivot(m_spinPivot[i], glm::rotate(glm::mat4(1), -m_wheelAngle, glm::normalize(m_spinAxis[i])));
-            mM_rover[wi] = Mrover * spin;
-            if (ti >= 0)
-                mM_rover[ti] = Mrover * spin;
-        }
-    }
-
     void drawPartShadow(int lightIndex, const glm::mat4& M, int meshIdx)
     {
         if (meshIdx < 0)
@@ -933,141 +710,6 @@ class Application
         m_roverMeshes[meshIdx].draw(m_shadowShader, false);
     }
 
-    // Ufo Bezier Curve
-    static void catmullRomClosedToBeziers(const std::vector<glm::vec3>& P, std::vector<BezierSeg>& out,
-                                          float tension = 1.0f)
-    {
-        out.clear();
-        if (P.size() < 3)
-            return;
-        const int n = (int)P.size();
-        for (int i = 0; i < n; ++i)
-        {
-            const glm::vec3& P0 = P[(i - 1 + n) % n];
-            const glm::vec3& P1 = P[i];
-            const glm::vec3& P2 = P[(i + 1) % n];
-            const glm::vec3& P3 = P[(i + 2) % n];
-
-            const float s = tension / 6.0f;
-            BezierSeg   B;
-            B.p0 = P1;
-            B.p3 = P2;
-            B.p1 = P1 + (P2 - P0) * s;
-            B.p2 = P2 - (P3 - P1) * s;
-
-            out.push_back(B);
-        }
-    }
-
-    void initUfoPath()
-    {
-        using V = glm::vec3;
-
-        const int   N = 8;
-        const float r = m_orbitRadius;
-        const float h = m_orbitHeight;
-        const V     C = m_orbitCenter;
-
-        std::vector<V> pts;
-        pts.reserve(N);
-        for (int i = 0; i < N; ++i)
-        {
-            float a = (2.0f * glm::pi<float>() * i) / N;
-            pts.push_back(C + V{r * std::cos(a), h, r * std::sin(a)});
-        }
-
-        std::vector<BezierSeg> segs;
-        catmullRomClosedToBeziers(pts, segs, 1.0f);
-
-        m_ufoPath.segs   = std::move(segs);
-        m_ufoPath.closed = true;
-        m_ufoPath.rebuildLUT(400);
-
-        std::vector<glm::vec3> poly;
-        poly.reserve(N * 400);
-        for (size_t i = 0; i < m_ufoPath.lut.size(); ++i)
-        {
-            const auto& L     = m_ufoPath.lut[i];
-            const int   start = (i == 0) ? 0 : 1;
-            for (int k = start; k < (int)L.size(); ++k)
-                poly.push_back(L[k].p);
-        }
-
-        if (m_pathVAO == 0)
-        {
-            glGenVertexArrays(1, &m_pathVAO);
-            glGenBuffers(1, &m_pathVBO);
-            glBindVertexArray(m_pathVAO);
-            glBindBuffer(GL_ARRAY_BUFFER, m_pathVBO);
-            glBufferData(GL_ARRAY_BUFFER, poly.size() * sizeof(glm::vec3), poly.data(), GL_STATIC_DRAW);
-            glEnableVertexAttribArray(0);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
-            glBindBuffer(GL_ARRAY_BUFFER, 0);
-            glBindVertexArray(0);
-        }
-        else
-        {
-            glBindBuffer(GL_ARRAY_BUFFER, m_pathVBO);
-            glBufferData(GL_ARRAY_BUFFER, poly.size() * sizeof(glm::vec3), poly.data(), GL_STATIC_DRAW);
-            glBindBuffer(GL_ARRAY_BUFFER, 0);
-        }
-        m_pathVertexCount = (int)poly.size();
-    }
-
-    void enableUfoFollow()
-    {
-        glm::vec3 p = m_ufoPos;  // or extract from m_ufoModel
-        m_ufoS      = m_ufoPath.nearestArcLength(p);
-        m_ufoMode   = UfoPathMode::Follow;
-    }
-
-    void disableUfoFollow()
-    {
-        m_ufoMode = UfoPathMode::Free;  // keep last transform
-    }
-
-    static inline glm::mat4 poseFromTangent(const glm::vec3& p, const glm::vec3& t)
-    {
-        glm::vec3 f  = glm::normalize(t);
-        glm::vec3 up = glm::vec3(0, 1, 0);
-        if (std::abs(glm::dot(f, up)) > 0.95f)
-            up = glm::vec3(0, 0, 1);  // avoid almost-parallel
-
-        glm::vec3 r = glm::normalize(glm::cross(f, up));
-        if (glm::dot(r, r) < 1e-12f)
-            r = glm::vec3(1, 0, 0);
-        glm::vec3 u = glm::normalize(glm::cross(r, f));
-
-        glm::mat4 M(1.f);
-        M[0] = glm::vec4(r, 0);
-        M[1] = glm::vec4(u, 0);
-        M[2] = glm::vec4(-f, 0);
-        M[3] = glm::vec4(p, 1);
-        return M;
-    }
-
-    void updateUfoPath(float dt)
-    {
-        if (m_ufoMode == UfoPathMode::Free)
-            return;
-
-        m_ufoS += m_ufoPathSpeed * dt;
-
-        float L = m_ufoPath.totalLength();
-        if (L > 0.0f)
-        {
-            m_ufoS = std::fmod(m_ufoS, L);
-            if (m_ufoS < 0)
-                m_ufoS += L;
-        }
-
-        glm::vec3 p, t;
-        m_ufoPath.sample(m_ufoS, p, t);
-
-        m_ufoModel = poseFromTangent(p, t);
-        m_ufoPos   = p;
-    }
-
    private:
     Window m_window;
 
@@ -1076,51 +718,8 @@ class Application
     bool m_useEnvironmentalMapping = true;
     bool m_useDiffuseInSpecular    = true;
 
-    // rover stuff
-
-    float m_roverYaw{0.0f};
-
-    std::vector<glm::mat4> mM_rover;
-    std::vector<int>       m_wheelIdx;
-    std::vector<int>       m_tireIdx;
-    std::vector<glm::vec3> m_spinPivot;
-    std::vector<glm::vec3> m_spinAxis;
-
-    struct PartInfo
-    {
-        int       idx{-1};
-        glm::vec3 pivot{0};
-        glm::vec3 axle{1, 0, 0};
-    };
-
-    PartInfo m_bodyPart, m_antennaPart;
-
-    glm::vec3 m_roverEuler{0.0f};
-    glm::vec3 m_followOffset{0.0f, 1.2f, 4.0f};
-
-    glm::vec3 m_roverPos{0.0f, 0.23f, 4.0f};
-    glm::mat4 m_roverRot{1.0f};
-    float     m_wheelAngle{0.0f};
-    float     m_wheelSpeed{2.5f};
-    glm::mat4 m_roverImportFix = glm::rotate(glm::mat4(1.0f), -glm::half_pi<float>(), glm::vec3(1, 0, 0));
-
-    float m_wheelRadius{0.35f};
-
-    float m_tapStep{0.08f};
-    float m_spinImpulse{0.0f};
-
-    float m_linearVel{0.0f};
-    float m_accel{3.0f};
-
-    float m_wheelAngularVel{0.0f};
-
-    float m_roverRideHeight   = 0.23f;
-    float m_roverHeightSmooth = 0.20f;
-
-    static glm::mat4 aboutPivot(const glm::vec3& p, const glm::mat4& R)
-    {
-        return glm::translate(glm::mat4(1), p) * R * glm::translate(glm::mat4(1), -p);
-    }
+    RoverController m_roverController;
+    UfoController   m_ufoController;
 
     // Shader for default rendering and for depth rendering
     Shader m_defaultShader;
@@ -1201,31 +800,6 @@ class Application
     float m_daytimeSpeed    = 0.0001f;  // increment per frame
     bool  m_animateDayCycle = false;    // animate day cycle
 
-    // bezier curves variables
-
-    glm::vec3 m_ufoPos{0.0f, 5.0f, 0.0f};
-    glm::mat4 m_ufoModel{1.0f};
-
-    SmoothPath m_ufoPath;
-    bool       m_ufoFollowPath = false;
-    bool       m_drawPath      = false;
-    float      m_ufoPathSpeed  = 3.0f;
-    float      m_ufoS          = 0.0f;
-
-    GLuint m_pathVAO = 0, m_pathVBO = 0;
-    int    m_pathVertexCount = 0;
-
-    float     m_orbitRadius = 12.0f;
-    float     m_orbitHeight = 12.6f;
-    glm::vec3 m_orbitCenter = glm::vec3(-8.0f, 0.0f, -3.0f);
-
-    enum class UfoPathMode
-    {
-        Free,
-        Follow,
-        Autopilot
-    };
-    UfoPathMode m_ufoMode = UfoPathMode::Free;
 };
 
 int main()
