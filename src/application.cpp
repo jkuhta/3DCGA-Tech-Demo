@@ -226,8 +226,8 @@ class Application
             m_lightShader = lightBuilder.build();
 
             ShaderBuilder unlitBuilder;
-            unlitBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/unlit_color.vert");
-            unlitBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/unlit_color.frag");
+            unlitBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/unlit_color_vert.glsl");
+            unlitBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/unlit_color_frag.glsl");
             m_unlitShader = unlitBuilder.build();
 
             // Any new shaders can be added below in similar fashion.
@@ -404,8 +404,10 @@ class Application
             // Render all UFO meshes
             for (GPUMesh& mesh : m_ufoMeshes)
             {
-                glm::mat4 model =
-                    glm::rotate(glm::translate(m_modelMatrix, m_meshPosition), m_meshRotation.y, glm::vec3(0, 1, 0));
+                glm::mat4 model             = (m_ufoMode == UfoPathMode::Follow)
+                                                  ? m_ufoModel
+                                                  : glm::rotate(glm::translate(m_modelMatrix, m_meshPosition), m_meshRotation.y,
+                                                                glm::vec3(0, 1, 0));
                 glm::mat4 mvpMatrix         = m_projectionMatrix * m_activeCamera->viewMatrix() * model;
                 glm::mat3 normalModelMatrix = glm::inverseTranspose(glm::mat3(model));
                 bindAndSetup(m_litShader, mvpMatrix, model, normalModelMatrix);
@@ -534,6 +536,18 @@ class Application
 
                 glDepthMask(GL_TRUE);
                 glDepthFunc(GL_LESS);
+            }
+
+            if (m_drawPath && m_pathVAO && m_pathVertexCount > 0)
+            {
+                m_unlitShader.bind();
+                glm::mat4 mvp = m_projectionMatrix * m_activeCamera->viewMatrix();
+                glUniformMatrix4fv(m_unlitShader.getUniformLocation("uMVP"), 1, GL_FALSE, glm::value_ptr(mvp));
+                glUniform3f(m_unlitShader.getUniformLocation("uColor"), 1.0f, 0.3f, 0.1f);
+                glBindVertexArray(m_pathVAO);
+                glLineWidth(2.0f);
+                glDrawArrays(GL_LINE_STRIP, 0, m_pathVertexCount);
+                glBindVertexArray(0);
             }
 
             if (m_showDebugLights)
@@ -734,11 +748,6 @@ class Application
             else
                 disableUfoFollow();
         }
-        if (ImGui::Button("Rebuild path"))
-        {
-            m_ufoPath.rebuildLUT(200);
-            initUfoPath();
-        }  // or just rebuild VBO
 
         ImGui::Separator();
         ImGui::Text("Terrain");
@@ -1126,7 +1135,7 @@ class Application
 
     SmoothPath m_ufoPath;
     bool       m_ufoFollowPath = false;
-    bool       m_drawPath      = true;
+    bool       m_drawPath      = false;
     float      m_ufoPathSpeed  = 3.0f;
     float      m_ufoS          = 0.0f;
 
