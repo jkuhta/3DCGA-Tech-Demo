@@ -19,7 +19,7 @@ struct Sample
 struct SmoothPath
 {
     std::vector<BezierSeg>           segs;
-    std::vector<std::vector<Sample>> lut;  // per-seg samples
+    std::vector<std::vector<Sample>> lut;
     float                            totalLen = 0.0f;
     bool                             closed   = true;
 
@@ -35,7 +35,8 @@ struct SmoothPath
     }
 
    private:
-    static glm::vec3 b1(const BezierSeg& b) { return b.p1; }  // helper to keep MSVC happy
+    static glm::vec3 b1(const BezierSeg& b) { return b.p1; }
+
    public:
     void rebuildLUT(int spp = 200)
     {
@@ -65,7 +66,6 @@ struct SmoothPath
         }
     }
 
-    // sample by arc-length (wraps)
     void sample(float sQuery, glm::vec3& p, glm::vec3& tan) const
     {
         if (segs.empty())
@@ -99,7 +99,6 @@ struct SmoothPath
         }
     }
 
-    // coarse nearest arc-length for snapping from arbitrary point
     float nearestArcLength(const glm::vec3& q) const
     {
         float bestS = 0.f, bestD = 1e30f, acc = 0.f;
