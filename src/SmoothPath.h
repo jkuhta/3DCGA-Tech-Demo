@@ -83,13 +83,16 @@ struct SmoothPath
             p = tan = glm::vec3(0);
             return;
         }
+
         float s = fmodf(sQuery, totalLen);
         if (s < 0)
             s += totalLen;
+
         for (size_t i = 0; i < segs.size(); ++i)
         {
             const auto& L      = lut[i];
-            float       segLen = L.back().s;
+            const float segLen = L.back().s;
+
             if (s <= segLen || i == segs.size() - 1)
             {
                 int lo = 0, hi = int(L.size()) - 1;
@@ -98,15 +101,53 @@ struct SmoothPath
                     int mid = (lo + hi) / 2;
                     (L[mid].s < s) ? lo = mid : hi = mid;
                 }
-                float s0 = L[lo].s, s1 = L[hi].s;
+
+                const float      t0 = L[lo].t, t1 = L[hi].t;
+                const float      s0 = L[lo].s, s1 = L[hi].s;
+                const BezierSeg& seg = segs[i];
+
                 float a = (s1 > s0) ? (s - s0) / (s1 - s0) : 0.f;
-                float t = (1 - a) * L[lo].t + a * L[hi].t;
-                p       = eval(segs[i], t);
-                tan     = glm::normalize(tangent(segs[i], t));
+                float t = (1.f - a) * t0 + a * t1;
+
+                const float targetLocal = s;
+                for (int it = 0; it < 3; ++it)
+                {
+                    float F  = arcLenGL5(seg, 0.f, t) - targetLocal;
+                    float dF = speed(seg, t);
+                    if (dF <= 1e-6f)
+                        break;
+                    t -= F / dF;
+                    t = glm::clamp(t, 0.f, 1.f);
+                }
+
+                p   = eval(seg, t);
+                tan = glm::normalize(tangent(seg, t));
                 return;
             }
+
             s -= segLen;
         }
+
+        p = tan = glm::vec3(0);
+    }
+
+    static float speed(const BezierSeg& b, float t)
+    {
+        float     u = 1.f - t;
+        glm::vec3 d = 3.f * (u * u * (b.p1 - b.p0) + 2.f * u * t * (b.p2 - b.p1) + t * t * (b.p3 - b.p2));
+        return glm::length(d);
+    }
+
+    static float arcLenGL5(const BezierSeg& seg, float a, float b)
+    {
+        static const float x[] = {0.0f, 0.5384693101f, 0.9061798459f};
+        static const float w[] = {0.5688888889f, 0.4786286705f, 0.2369268851f};
+        const float        m   = 0.5f * (a + b);
+        const float        h   = 0.5f * (b - a);
+        float              S   = w[0] * speed(seg, m);
+        S += w[1] * (speed(seg, m - h * x[1]) + speed(seg, m + h * x[1]));
+        S += w[2] * (speed(seg, m - h * x[2]) + speed(seg, m + h * x[2]));
+        return h * S;
     }
 
     float nearestArcLength(const glm::vec3& q) const
