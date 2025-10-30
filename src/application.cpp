@@ -740,6 +740,14 @@ class Application
         ImGui::Checkbox("Draw path", &m_drawPath);
         ImGui::SliderFloat("Path speed", &m_ufoPathSpeed, 0.0f, 15.0f);
 
+        ImGui::DragFloat3("Orbit center", &m_orbitCenter[0], 0.1f);
+        ImGui::DragFloat("Orbit radius", &m_orbitRadius, 0.1f, 1.0f, 100.0f);
+        ImGui::DragFloat("Orbit height", &m_orbitHeight, 0.05f, -10.0f, 10.0f);
+        if (ImGui::Button("Rebuild path"))
+        {
+            initUfoPath();
+        }
+
         bool follow = m_ufoMode == UfoPathMode::Follow;
         if (ImGui::Checkbox("UFO follows path", &follow))
         {
@@ -926,32 +934,83 @@ class Application
     }
 
     // Ufo Bezier Curve
+    static void catmullRomClosedToBeziers(const std::vector<glm::vec3>& P, std::vector<BezierSeg>& out,
+                                          float tension = 1.0f)
+    {
+        out.clear();
+        if (P.size() < 3)
+            return;
+        const int n = (int)P.size();
+        for (int i = 0; i < n; ++i)
+        {
+            const glm::vec3& P0 = P[(i - 1 + n) % n];
+            const glm::vec3& P1 = P[i];
+            const glm::vec3& P2 = P[(i + 1) % n];
+            const glm::vec3& P3 = P[(i + 2) % n];
+
+            const float s = tension / 6.0f;
+            BezierSeg   B;
+            B.p0 = P1;
+            B.p3 = P2;
+            B.p1 = P1 + (P2 - P0) * s;
+            B.p2 = P2 - (P3 - P1) * s;
+
+            out.push_back(B);
+        }
+    }
+
     void initUfoPath()
     {
         using V = glm::vec3;
-        float r = 6.0f, h = 1.8f, k = 0.55f * r;
-        V     A = {-r, h, 0}, B = {0, h, r}, C = {r, h, 0}, D = {0, h, -r};
 
-        m_ufoPath.segs   = {{A, A + V{0, 0, k}, B + V{-k, 0, 0}, B},
-                            {B, B + V{k, 0, 0}, C + V{0, 0, -k}, C},
-                            {C, C + V{0, 0, -k}, D + V{-k, 0, 0}, D},
-                            {D, D + V{-k, 0, 0}, A + V{0, 0, k}, A}};
+        const int   N = 8;
+        const float r = m_orbitRadius;
+        const float h = m_orbitHeight;
+        const V     C = m_orbitCenter;
+
+        std::vector<V> pts;
+        pts.reserve(N);
+        for (int i = 0; i < N; ++i)
+        {
+            float a = (2.0f * glm::pi<float>() * i) / N;
+            pts.push_back(C + V{r * std::cos(a), h, r * std::sin(a)});
+        }
+
+        std::vector<BezierSeg> segs;
+        catmullRomClosedToBeziers(pts, segs, 1.0f);
+
+        m_ufoPath.segs   = std::move(segs);
         m_ufoPath.closed = true;
-        m_ufoPath.rebuildLUT(200);
+        m_ufoPath.rebuildLUT(400);
 
         std::vector<glm::vec3> poly;
-        for (auto& L : m_ufoPath.lut)
-            for (auto& s : L)
-                poly.push_back(s.p);
-        glGenVertexArrays(1, &m_pathVAO);
-        glGenBuffers(1, &m_pathVBO);
-        glBindVertexArray(m_pathVAO);
-        glBindBuffer(GL_ARRAY_BUFFER, m_pathVBO);
-        glBufferData(GL_ARRAY_BUFFER, poly.size() * sizeof(glm::vec3), poly.data(), GL_STATIC_DRAW);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
+        poly.reserve(N * 400);
+        for (size_t i = 0; i < m_ufoPath.lut.size(); ++i)
+        {
+            const auto& L     = m_ufoPath.lut[i];
+            const int   start = (i == 0) ? 0 : 1;
+            for (int k = start; k < (int)L.size(); ++k)
+                poly.push_back(L[k].p);
+        }
+
+        if (m_pathVAO == 0)
+        {
+            glGenVertexArrays(1, &m_pathVAO);
+            glGenBuffers(1, &m_pathVBO);
+            glBindVertexArray(m_pathVAO);
+            glBindBuffer(GL_ARRAY_BUFFER, m_pathVBO);
+            glBufferData(GL_ARRAY_BUFFER, poly.size() * sizeof(glm::vec3), poly.data(), GL_STATIC_DRAW);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            glBindVertexArray(0);
+        }
+        else
+        {
+            glBindBuffer(GL_ARRAY_BUFFER, m_pathVBO);
+            glBufferData(GL_ARRAY_BUFFER, poly.size() * sizeof(glm::vec3), poly.data(), GL_STATIC_DRAW);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+        }
         m_pathVertexCount = (int)poly.size();
     }
 
@@ -969,12 +1028,16 @@ class Application
 
     static inline glm::mat4 poseFromTangent(const glm::vec3& p, const glm::vec3& t)
     {
-        glm::vec3 f = glm::normalize(t);
-        glm::vec3 up(0, 1, 0);
+        glm::vec3 f  = glm::normalize(t);
+        glm::vec3 up = glm::vec3(0, 1, 0);
+        if (std::abs(glm::dot(f, up)) > 0.95f)
+            up = glm::vec3(0, 0, 1);  // avoid almost-parallel
+
         glm::vec3 r = glm::normalize(glm::cross(f, up));
-        if (glm::dot(r, r) < 1e-8f)
+        if (glm::dot(r, r) < 1e-12f)
             r = glm::vec3(1, 0, 0);
         glm::vec3 u = glm::normalize(glm::cross(r, f));
+
         glm::mat4 M(1.f);
         M[0] = glm::vec4(r, 0);
         M[1] = glm::vec4(u, 0);
@@ -989,8 +1052,18 @@ class Application
             return;
 
         m_ufoS += m_ufoPathSpeed * dt;
+
+        float L = m_ufoPath.totalLength();
+        if (L > 0.0f)
+        {
+            m_ufoS = std::fmod(m_ufoS, L);
+            if (m_ufoS < 0)
+                m_ufoS += L;
+        }
+
         glm::vec3 p, t;
         m_ufoPath.sample(m_ufoS, p, t);
+
         m_ufoModel = poseFromTangent(p, t);
         m_ufoPos   = p;
     }
@@ -1141,6 +1214,10 @@ class Application
 
     GLuint m_pathVAO = 0, m_pathVBO = 0;
     int    m_pathVertexCount = 0;
+
+    float     m_orbitRadius = 12.0f;
+    float     m_orbitHeight = 12.6f;
+    glm::vec3 m_orbitCenter = glm::vec3(-8.0f, 0.0f, -3.0f);
 
     enum class UfoPathMode
     {

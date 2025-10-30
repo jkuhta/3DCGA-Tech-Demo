@@ -30,14 +30,24 @@ struct SmoothPath
     }
     static glm::vec3 tangent(const BezierSeg& b, float t)
     {
-        float u = 1.f - t;
-        return 3.f * (u * u * (b.p1 - b.p0) + 2.f * u * t * (b.p2 - b1(b)) + t * t * (b.p3 - b.p2));
+        float     u = 1.f - t;
+        glm::vec3 d = 3.f * (u * u * (b.p1 - b.p0) + 2.f * u * t * (b.p2 - b.p1) + t * t * (b.p3 - b.p2));
+        if (glm::dot(d, d) < 1e-12f)
+        {
+            const float dt = 1e-3f;
+            float       t0 = glm::clamp(t - dt, 0.f, 1.f);
+            float       t1 = glm::clamp(t + dt, 0.f, 1.f);
+            d              = eval(b, t1) - eval(b, t0);
+        }
+        return d;
     }
 
    private:
     static glm::vec3 b1(const BezierSeg& b) { return b.p1; }
 
    public:
+    float totalLength() const { return totalLen; }
+
     void rebuildLUT(int spp = 200)
     {
         lut.clear();
