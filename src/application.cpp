@@ -27,6 +27,7 @@ DISABLE_WARNINGS_POP()
 #include <functional>
 #include <iostream>
 #include <vector>
+#include "SmoothPath.h"
 
 class Application
 {
@@ -195,6 +196,8 @@ class Application
         m_objectCamera.setFollowTarget(&m_meshPosition, &m_meshRotation);
         m_carCamera.setFollowTarget(&m_roverPos, &m_roverEuler);
 
+        initUfoPath();
+
         try
         {
             ShaderBuilder defaultBuilder;
@@ -221,6 +224,11 @@ class Application
             lightBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/light_vert.glsl");
             lightBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/light_frag.glsl");
             m_lightShader = lightBuilder.build();
+
+            ShaderBuilder unlitBuilder;
+            unlitBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/unlit_color.vert");
+            unlitBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/unlit_color.frag");
+            m_unlitShader = unlitBuilder.build();
 
             // Any new shaders can be added below in similar fashion.
             // ==> Don't forget to reconfigure CMake when you do!
@@ -288,6 +296,7 @@ class Application
             float dt = 1.0f / 60.0f;  // or compute real delta
             updateRoverControls(dt);
             buildRoverMatrices(t, dt);
+            updateUfoPath(dt);
 
             // Clear the screen
             glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
@@ -357,8 +366,11 @@ class Application
                 // Render shadow map for moving UFO meshes
                 for (auto& mesh : m_ufoMeshes)
                 {
-                    glm::mat4 model    = glm::rotate(glm::translate(m_modelMatrix, m_meshPosition), m_meshRotation.y,
-                                                     glm::vec3(0, 1, 0));
+                    glm::mat4 model = (m_ufoMode == UfoPathMode::Follow)
+                                          ? m_ufoModel
+                                          : glm::rotate(glm::translate(m_modelMatrix, m_meshPosition), m_meshRotation.y,
+                                                        glm::vec3(0, 1, 0));
+
                     glm::mat4 lightMVP = m_lightSpaceMatrices[lightIndex] * model;
                     glUniformMatrix4fv(m_shadowShader.getUniformLocation("mvpMatrix"), 1, GL_FALSE,
                                        glm::value_ptr(lightMVP));
@@ -710,6 +722,25 @@ class Application
         ImGui::Checkbox("Flip Normal Y", reinterpret_cast<bool*>(&m_normalFlipY));
 
         ImGui::Separator();
+        ImGui::Text("Smooth Path (UFO)");
+        ImGui::Checkbox("Draw path", &m_drawPath);
+        ImGui::SliderFloat("Path speed", &m_ufoPathSpeed, 0.0f, 15.0f);
+
+        bool follow = m_ufoMode == UfoPathMode::Follow;
+        if (ImGui::Checkbox("UFO follows path", &follow))
+        {
+            if (follow)
+                enableUfoFollow();
+            else
+                disableUfoFollow();
+        }
+        if (ImGui::Button("Rebuild path"))
+        {
+            m_ufoPath.rebuildLUT(200);
+            initUfoPath();
+        }  // or just rebuild VBO
+
+        ImGui::Separator();
         ImGui::Text("Terrain");
         ImGui::Checkbox("Wireframe", &m_wire_frame_enabled);
         ImGui::Checkbox("Use Texture", &m_useTexture);
@@ -885,6 +916,76 @@ class Application
         m_roverMeshes[meshIdx].draw(m_shadowShader, false);
     }
 
+    // Ufo Bezier Curve
+    void initUfoPath()
+    {
+        using V = glm::vec3;
+        float r = 6.0f, h = 1.8f, k = 0.55f * r;
+        V     A = {-r, h, 0}, B = {0, h, r}, C = {r, h, 0}, D = {0, h, -r};
+
+        m_ufoPath.segs   = {{A, A + V{0, 0, k}, B + V{-k, 0, 0}, B},
+                            {B, B + V{k, 0, 0}, C + V{0, 0, -k}, C},
+                            {C, C + V{0, 0, -k}, D + V{-k, 0, 0}, D},
+                            {D, D + V{-k, 0, 0}, A + V{0, 0, k}, A}};
+        m_ufoPath.closed = true;
+        m_ufoPath.rebuildLUT(200);
+
+        std::vector<glm::vec3> poly;
+        for (auto& L : m_ufoPath.lut)
+            for (auto& s : L)
+                poly.push_back(s.p);
+        glGenVertexArrays(1, &m_pathVAO);
+        glGenBuffers(1, &m_pathVBO);
+        glBindVertexArray(m_pathVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, m_pathVBO);
+        glBufferData(GL_ARRAY_BUFFER, poly.size() * sizeof(glm::vec3), poly.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindVertexArray(0);
+        m_pathVertexCount = (int)poly.size();
+    }
+
+    void enableUfoFollow()
+    {
+        glm::vec3 p = m_ufoPos;  // or extract from m_ufoModel
+        m_ufoS      = m_ufoPath.nearestArcLength(p);
+        m_ufoMode   = UfoPathMode::Follow;
+    }
+
+    void disableUfoFollow()
+    {
+        m_ufoMode = UfoPathMode::Free;  // keep last transform
+    }
+
+    static inline glm::mat4 poseFromTangent(const glm::vec3& p, const glm::vec3& t)
+    {
+        glm::vec3 f = glm::normalize(t);
+        glm::vec3 up(0, 1, 0);
+        glm::vec3 r = glm::normalize(glm::cross(f, up));
+        if (glm::dot(r, r) < 1e-8f)
+            r = glm::vec3(1, 0, 0);
+        glm::vec3 u = glm::normalize(glm::cross(r, f));
+        glm::mat4 M(1.f);
+        M[0] = glm::vec4(r, 0);
+        M[1] = glm::vec4(u, 0);
+        M[2] = glm::vec4(-f, 0);
+        M[3] = glm::vec4(p, 1);
+        return M;
+    }
+
+    void updateUfoPath(float dt)
+    {
+        if (m_ufoMode == UfoPathMode::Free)
+            return;
+
+        m_ufoS += m_ufoPathSpeed * dt;
+        glm::vec3 p, t;
+        m_ufoPath.sample(m_ufoS, p, t);
+        m_ufoModel = poseFromTangent(p, t);
+        m_ufoPos   = p;
+    }
+
    private:
     Window m_window;
 
@@ -892,6 +993,8 @@ class Application
     bool m_useTexture              = true;
     bool m_useEnvironmentalMapping = true;
     bool m_useDiffuseInSpecular    = true;
+
+    // rover stuff
 
     float m_roverYaw{0.0f};
 
@@ -944,6 +1047,7 @@ class Application
     Shader m_skyboxShader;
     int    m_shadingMode = 0;
     Shader m_lightShader;
+    Shader m_unlitShader;
 
     std::vector<GPUMesh> m_ufoMeshes;
     std::vector<GPUMesh> m_baseMeshes;
@@ -1014,6 +1118,28 @@ class Application
     float m_daytime         = 0.5f;     // range 0..1, represents progress of day
     float m_daytimeSpeed    = 0.0001f;  // increment per frame
     bool  m_animateDayCycle = false;    // animate day cycle
+
+    // bezier curves variables
+
+    glm::vec3 m_ufoPos{0.0f, 5.0f, 0.0f};
+    glm::mat4 m_ufoModel{1.0f};
+
+    SmoothPath m_ufoPath;
+    bool       m_ufoFollowPath = false;
+    bool       m_drawPath      = true;
+    float      m_ufoPathSpeed  = 3.0f;
+    float      m_ufoS          = 0.0f;
+
+    GLuint m_pathVAO = 0, m_pathVBO = 0;
+    int    m_pathVertexCount = 0;
+
+    enum class UfoPathMode
+    {
+        Free,
+        Follow,
+        Autopilot
+    };
+    UfoPathMode m_ufoMode = UfoPathMode::Free;
 };
 
 int main()
