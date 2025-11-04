@@ -9,6 +9,7 @@ DISABLE_WARNINGS_POP()
 #include <imgui/imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace
@@ -146,34 +147,97 @@ void UfoController::enableFollow()
     m_mode = Mode::Follow;
     glm::vec3 position, tangent;
     m_ufoPath.sample(m_ufoS, position, tangent);
-    m_ufoModel = poseFromTangent(position, tangent);
-    m_ufoPos   = position;
+    m_ufoModel  = poseFromTangent(position, tangent);
+    m_ufoPos    = position;
+    m_lastSpeed = 0.0f;
+
+    const float length   = m_ufoPath.totalLength();
+    const float segCount = static_cast<float>(m_ufoPath.segs.size());
+    m_ufoParam           = 0.0f;
+    if (length > 0.0f && segCount > 0.0f)
+    {
+        m_ufoParam = (m_ufoS / length) * segCount;
+        m_ufoParam = std::fmod(m_ufoParam, segCount);
+        if (m_ufoParam < 0.0f)
+            m_ufoParam += segCount;
+    }
 }
 
 void UfoController::disableFollow()
 {
-    m_mode = Mode::Free;
+    m_mode      = Mode::Free;
+    m_lastSpeed = 0.0f;
 }
 
 void UfoController::update(float dt)
 {
-    if (m_mode != Mode::Follow || m_ufoPath.totalLength() <= 0.0f)
-        return;
-
-    m_ufoS += m_ufoPathSpeed * dt;
-
-    float length = m_ufoPath.totalLength();
-    if (length > 0.0f)
+    if (m_mode != Mode::Follow)
     {
+        m_lastSpeed = 0.0f;
+        return;
+    }
+
+    const float length = m_ufoPath.totalLength();
+    const auto& segs   = m_ufoPath.segs;
+    if (length <= 0.0f || segs.empty())
+    {
+        m_lastSpeed = 0.0f;
+        return;
+    }
+
+    const glm::vec3 prevPos = m_ufoPos;
+    glm::vec3       position{0.0f}, tangent{0.0f};
+
+    if (m_useConstantSpeed)
+    {
+        m_ufoS += m_ufoPathSpeed * dt;
         m_ufoS = std::fmod(m_ufoS, length);
         if (m_ufoS < 0.0f)
             m_ufoS += length;
+
+        m_ufoPath.sample(m_ufoS, position, tangent);
+
+        const float segCount = static_cast<float>(segs.size());
+        if (segCount > 0.0f)
+        {
+            float param = (m_ufoS / length) * segCount;
+            m_ufoParam  = std::fmod(param, segCount);
+            if (m_ufoParam < 0.0f)
+                m_ufoParam += segCount;
+        }
+    }
+    else
+    {
+        const float segCount = static_cast<float>(segs.size());
+        const float advance  = (length > 0.0f) ? ((m_ufoPathSpeed * dt) / length) * segCount : 0.0f;
+        m_ufoParam += advance;
+        m_ufoParam = std::fmod(m_ufoParam, segCount);
+        if (m_ufoParam < 0.0f)
+            m_ufoParam += segCount;
+
+        int   segIdx = static_cast<int>(m_ufoParam);
+        float localT = m_ufoParam - static_cast<float>(segIdx);
+        if (segIdx >= static_cast<int>(segs.size()))
+        {
+            segIdx = 0;
+            localT = 0.0f;
+        }
+
+        const BezierSeg& seg = segs[segIdx];
+        position             = SmoothPath::eval(seg, localT);
+        glm::vec3 rawTan     = SmoothPath::tangent(seg, localT);
+        float     tanLen2    = glm::dot(rawTan, rawTan);
+        tangent              = (tanLen2 > 0.0f) ? (rawTan / std::sqrt(tanLen2)) : glm::vec3(0.0f, 1.0f, 0.0f);
+
+        m_ufoS = m_ufoPath.nearestArcLength(position);
     }
 
-    glm::vec3 position, tangent;
-    m_ufoPath.sample(m_ufoS, position, tangent);
     m_ufoModel = poseFromTangent(position, tangent);
-    m_ufoPos   = position;
+    if (dt > 0.0f)
+        m_lastSpeed = glm::length(position - prevPos) / dt;
+    else
+        m_lastSpeed = 0.0f;
+    m_ufoPos = position;
 }
 
 void UfoController::renderPath(Shader& shader, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix)
@@ -197,6 +261,34 @@ void UfoController::renderImGui()
     ImGui::Text("Smooth Path (UFO)");
     ImGui::Checkbox("Draw path", &m_drawPath);
     ImGui::SliderFloat("Path speed", &m_ufoPathSpeed, 0.0f, 15.0f);
+    ImGui::Text("Arc length s: %.2f / %.2f", m_ufoS, m_ufoPath.totalLength());
+    ImGui::Text("Instant speed: %.2f", m_lastSpeed);
+    bool constantSpeed = m_useConstantSpeed;
+    if (ImGui::Checkbox("Constant speed", &constantSpeed))
+    {
+        if (constantSpeed)
+        {
+            if (m_ufoPath.totalLength() > 0.0f)
+                m_ufoS = m_ufoPath.nearestArcLength(m_ufoPos);
+        }
+        else
+        {
+            const float segCount = static_cast<float>(m_ufoPath.segs.size());
+            const float length   = m_ufoPath.totalLength();
+            if (segCount > 0.0f && length > 0.0f)
+            {
+                m_ufoParam = (m_ufoS / length) * segCount;
+                m_ufoParam = std::fmod(m_ufoParam, segCount);
+                if (m_ufoParam < 0.0f)
+                    m_ufoParam += segCount;
+            }
+            else
+            {
+                m_ufoParam = 0.0f;
+            }
+        }
+        m_useConstantSpeed = constantSpeed;
+    }
     ImGui::DragFloat3("Orbit center", &m_orbitCenter[0], 0.1f);
     ImGui::DragFloat("Orbit radius", &m_orbitRadius, 0.1f, 1.0f, 100.0f);
     ImGui::DragFloat("Orbit height", &m_orbitHeight, 0.05f, -10.0f, 10.0f);

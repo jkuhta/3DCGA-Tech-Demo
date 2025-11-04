@@ -72,6 +72,9 @@ class UfoController
     bool  m_drawPath{false};
     float m_ufoPathSpeed{3.0f};
     float m_ufoS{0.0f};
+    float m_ufoParam{0.0f};
+    bool  m_useConstantSpeed{true};
+    float m_lastSpeed{0.0f};
 
     GLuint m_pathVAO{0};
     GLuint m_pathVBO{0};
@@ -83,4 +86,3 @@ class UfoController
 
     Mode m_mode{Mode::Free};
 };
-
