@@ -393,6 +393,8 @@ bool Window::isKeyPressed(int key) const
 
 bool Window::isMouseButtonPressed(int button) const
 {
+    if (ImGui::GetIO().WantCaptureMouse)
+        return false;
     return glfwGetMouseButton(m_pWindow, button) == GLFW_PRESS;
 }
 

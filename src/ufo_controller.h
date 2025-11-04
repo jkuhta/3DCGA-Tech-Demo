@@ -38,27 +38,27 @@ class UfoController
     void renderPath(Shader& shader, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix);
     void renderImGui();
 
-    glm::mat4 modelMatrix() const { return m_ufoModel; }
+    glm::mat4        modelMatrix() const { return m_ufoModel; }
     const glm::vec3& position() const { return m_ufoPos; }
 
     bool shouldDrawPath() const { return m_drawPath; }
     bool isFollowing() const { return m_mode == Mode::Follow; }
 
-    float&       pathSpeed() { return m_ufoPathSpeed; }
-    float        pathSpeed() const { return m_ufoPathSpeed; }
-    glm::vec3&   orbitCenter() { return m_orbitCenter; }
+    float&           pathSpeed() { return m_ufoPathSpeed; }
+    float            pathSpeed() const { return m_ufoPathSpeed; }
+    glm::vec3&       orbitCenter() { return m_orbitCenter; }
     const glm::vec3& orbitCenter() const { return m_orbitCenter; }
-    float&       orbitRadius() { return m_orbitRadius; }
-    float        orbitRadius() const { return m_orbitRadius; }
-    float&       orbitHeight() { return m_orbitHeight; }
-    float        orbitHeight() const { return m_orbitHeight; }
+    float&           orbitRadius() { return m_orbitRadius; }
+    float            orbitRadius() const { return m_orbitRadius; }
+    float&           orbitHeight() { return m_orbitHeight; }
+    float            orbitHeight() const { return m_orbitHeight; }
 
     Mode mode() const { return m_mode; }
 
    private:
-    void rebuildPath();
-    static void catmullRomClosedToBeziers(const std::vector<glm::vec3>& points, std::vector<BezierSeg>& beziers,
-                                          float tension = 1.0f);
+    void             rebuildPath();
+    static void      catmullRomClosedToBeziers(const std::vector<glm::vec3>& points, std::vector<BezierSeg>& beziers,
+                                               float tension = 1.0f);
     static glm::mat4 poseFromTangent(const glm::vec3& position, const glm::vec3& tangent);
 
     void cleanup();
@@ -81,8 +81,8 @@ class UfoController
     GLuint m_pathVBO{0};
     int    m_pathVertexCount{0};
 
-    float     m_orbitRadius{12.0f};
-    float     m_orbitHeight{12.6f};
+    float     m_orbitRadius{6.0f};
+    float     m_orbitHeight{5.0f};
     glm::vec3 m_orbitCenter{-8.0f, 0.0f, -3.0f};
 
     Mode m_mode{Mode::Free};
