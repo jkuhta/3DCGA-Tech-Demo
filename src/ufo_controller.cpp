@@ -92,7 +92,8 @@ void UfoController::rebuildPath()
 {
     using Vec3 = glm::vec3;
 
-    const int   segmentCount = 8;
+    int         segmentCount = std::max(3, m_segmentCount);
+    m_segmentCount           = segmentCount;
     const float radius       = m_orbitRadius;
     const float height       = m_orbitHeight;
     const Vec3  center       = m_orbitCenter;
@@ -136,6 +137,9 @@ void UfoController::rebuildPath()
     glBindVertexArray(0);
 
     m_pathVertexCount = static_cast<int>(polyline.size());
+
+    if (m_mode == Mode::Follow)
+        enableFollow();
 }
 
 void UfoController::enableFollow()
@@ -262,7 +266,17 @@ void UfoController::renderImGui()
     ImGui::Checkbox("Draw path", &m_drawPath);
     ImGui::SliderFloat("Path speed", &m_ufoPathSpeed, 0.0f, 15.0f);
     ImGui::Text("Arc length s: %.2f / %.2f", m_ufoS, m_ufoPath.totalLength());
+    ImGui::Text("Bezier param: %.2f", m_ufoParam);
     ImGui::Text("Instant speed: %.2f", m_lastSpeed);
+    int segmentCount = m_segmentCount;
+    if (ImGui::SliderInt("Bezier segments", &segmentCount, 3, 64))
+    {
+        if (segmentCount != m_segmentCount)
+        {
+            m_segmentCount = segmentCount;
+            rebuildPath();
+        }
+    }
     bool constantSpeed = m_useConstantSpeed;
     if (ImGui::Checkbox("Constant speed", &constantSpeed))
     {

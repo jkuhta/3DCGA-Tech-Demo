@@ -75,6 +75,7 @@ class UfoController
     float m_ufoParam{0.0f};
     bool  m_useConstantSpeed{true};
     float m_lastSpeed{0.0f};
+    int   m_segmentCount{8};
 
     GLuint m_pathVAO{0};
     GLuint m_pathVBO{0};
