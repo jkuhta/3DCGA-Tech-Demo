@@ -8,7 +8,6 @@ DISABLE_WARNINGS_POP()
 
 static inline float derive_roughness_from_Ns(float Ns)
 {
-    // Option 2 (physically nicer)
     float r = std::sqrt(2.0f / (Ns + 2.0f));
     return std::clamp(r, 0.04f, 1.0f);
 }
