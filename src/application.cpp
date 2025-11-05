@@ -8,10 +8,10 @@
 #include <ranges>
 
 #include "camera.h"
+#include "rover_controller.h"
 #include "skybox.h"
 #include "stb/stb_image.h"
 #include "terrain.h"
-#include "rover_controller.h"
 #include "ufo_controller.h"
 DISABLE_WARNINGS_PUSH()
 #include <glad/glad.h>
@@ -205,25 +205,28 @@ class Application
                     m_daytime -= 1.0f;
 
                 // Sun 1
-                float phi0           = m_daytime * 2.0f * glm::pi<float>();
-                float x0             = m_lights[0].distanceFromOrigin * std::cos(phi0);
-                float z0             = m_lights[0].distanceFromOrigin * std::sin(phi0);
-                float y0             = m_lights[0].distanceFromOrigin * std::sin(phi0 * 0.5f);
-                m_lights[0].position = glm::vec3(x0, y0, z0);
+                float phi0 = m_daytime * 2.0f * glm::pi<float>();
+                float x0   = m_lights[0].distanceFromOrigin * std::cos(phi0);
+                float z0   = m_lights[0].distanceFromOrigin * std::sin(phi0);
+                float y0   = m_lights[0].distanceFromOrigin * std::sin(phi0 * 0.5f);
+                m_lights[0].position =
+                    glm::vec3(x0 + m_activeCamera->cameraPos().x, y0, z0 + m_activeCamera->cameraPos().z);
 
                 // Sun 2 (slight offset)
-                float phi1           = m_daytime * 2.0f * glm::pi<float>() + glm::radians(30.0f);
-                float x1             = m_lights[1].distanceFromOrigin * std::cos(phi1);
-                float z1             = m_lights[1].distanceFromOrigin * std::sin(phi1);
-                float y1             = m_lights[1].distanceFromOrigin * std::sin(phi1 * 0.5f);
-                m_lights[1].position = glm::vec3(x1, y1, z1);
+                float phi1 = m_daytime * 2.0f * glm::pi<float>() + glm::radians(30.0f);
+                float x1   = m_lights[1].distanceFromOrigin * std::cos(phi1);
+                float z1   = m_lights[1].distanceFromOrigin * std::sin(phi1);
+                float y1   = m_lights[1].distanceFromOrigin * std::sin(phi1 * 0.5f);
+                m_lights[1].position =
+                    glm::vec3(x1 + m_activeCamera->cameraPos().x, y1, z1 + m_activeCamera->cameraPos().z);
             }
 
             // --- Calculate lightSpace matrices
             for (int lightIndex = 0; lightIndex < 2; ++lightIndex)
             {
-                glm::mat4 lightProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 100.0f);
-                glm::mat4 lightView = glm::lookAt(m_lights[lightIndex].position, glm::vec3(0.0f), glm::vec3(0, 1, 0));
+                glm::mat4 lightProjection = glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 100.0f);
+                glm::mat4 lightView =
+                    glm::lookAt(m_lights[lightIndex].position, m_activeCamera->cameraPos(), glm::vec3(0, 1, 0));
                 m_lightSpaceMatrices[lightIndex] = lightProjection * lightView;
             }
 
@@ -799,7 +802,6 @@ class Application
     float m_daytime         = 0.5f;     // range 0..1, represents progress of day
     float m_daytimeSpeed    = 0.0001f;  // increment per frame
     bool  m_animateDayCycle = false;    // animate day cycle
-
 };
 
 int main()
