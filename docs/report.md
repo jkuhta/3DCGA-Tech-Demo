@@ -78,12 +78,9 @@ The shadingModes struct was reused from excerice 3, and the values are editable 
 
 ### F4. Normal Mapping
 
-Normal mapping is used on the terrain meshes to create a dune like effect. This is done by using
-(`Terrain::accumulateTangents`) to build per vertex tangents. The vertex shader reconstructs an orthonormal
-TBN even when a mesh does not ship tangents. In the fragment shader `mapNormal()` samples two normal maps (fine-grain
-sand and sharper cliff detail), remaps them to tangent space, blends them by height, and multiplies them by the
-`normalStrength` slider exposed under **Window -> Normal Mapping Terrain**. This flow is inspired by the method
-outlined in the LearnOpenGL normal mapping article [3].
+Normal mapping is used on the terrain meshes to make the dunes. On the CPU `Terrain::accumulateTangents()` calculates, for every vertex, a coordinate frame that is made up of three vectors: the surface normal and two perpendicular directions along the surface. The vertex shader keeps
+ensure orthogonality. This is to ensure the fragment shader knows how to rotate the normal map data into world space. In `mapNormal()` we sample two normal textures, blend them based using vertex height, and scale the effect with the **Normal Strength**. The **Normal Strength** can be adjusted using the slider under \*\*Window -> Normal Mapping.
+This approach takes inspiration from the method described in LearnOpenGL's normal mapping chapter [3].
 
 The **Use Normal Map** can be used to switch between normal map modes.
 
