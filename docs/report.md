@@ -57,45 +57,35 @@ recalculated with object data to always maintain the fixed position behind and a
 Switching between cameras works via the UI dropdown, and the setUserInteraction() is called accordingly to choose the
 active camera. Active camera is then used to calculate the view matrix which is passed to the shaders.
 
-### F2. Advanced Shading - me
+### F2. Advanced Shading
 
 I extended `shaders/shader_lit_frag.glsl` to switch between Lambert, Phong, Blinn-Phong, Albedo,
 and a more advanced GGX based PBR model. The shading modes can be switched using the GUI or the hotkeys 4-7.
 
-For the PBR functionality I took inspiration from LearnOpenGL: `D_GGX` to get the normal distributed term,
-`G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. I used the kd/ks values to approximate metallic, which is being sent through the shared material uniforms.
+For the PBR functionality I took inspiration from LearnOpenGL: using `D_GGX` to get the normal distributed term,
+`G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. I used the kd/ks values to approximate metallic, which is sent through the shared material uniforms to be used in the shader.
 
 TODO: Screenshot 1 - Side-by-side comparison of Blinn-Phong vs PBR on the rover hull.
 TODO: Screenshot 2 - Shading UI showing the mode combo and toggles.
 
-### F3. Material Textures - me
+# F3. Material controls
 
-The terrain uses two 2k LotPixel ground textures-coarse sand for the valley floor and rugged rock for the ridges-and
-`computeAlbedo()` blends them by vertex height so the transition looks natural instead of tiled [4]. When **Use Texture**
-is enabled in **Window -> Terrain**, the shader samples both albedos with different UV scales and interpolates them with
-`smoothstep`; disabling the toggle falls back to the `.mtl` parameters that are stored inside each `GPUMaterial`. The
-same UI group exposes a **Texture Scale** slider so we can dial the tiling density per demo run.
+Editable **Kd**, **Ks**, **Shininess**, **Roughness**.
+The shadingModes struct was reused from excerice 3, and the values are editable by the gui.
 
-Height blending piggybacks on the procedural terrain profile: `Terrain::getTerrainHeight()` mixes value noise, Perlin
-noise, and six-octave FBM to sculpt rolling dunes, then keeps a flat landing pad near the base and adds a small +X bias
-so one side becomes mountainous [7][8]. That extra control gives the texture blend more contrast (flat sand near the
-colony, rocky cliffs in the distance) without hand-painting a splat map.
+**UI:** Color pickers **Kd**, **Ks**; sliders **Shininess**, **Roughness**  
+**Hotkeys:** —
 
-TODO: Screenshot 1 - Close-up showing sand-to-rock texture transition near the base.
-TODO: Screenshot 2 - Terrain UI with Use Texture toggle and Texture Scale slider.
+### F4. Normal Mapping
 
-### F4. Normal Mapping - me
-
-To sell the scale of the dunes I only enable normal mapping on the terrain meshes. On the CPU side
-(`Terrain::accumulateTangents`) we build per-vertex tangents/bitangents, and the vertex shader reconstructs an orthonormal
+Normal mapping is used on the terrain meshes to create a dune like effect. This is done by using
+(`Terrain::accumulateTangents`) to build per vertex tangents. The vertex shader reconstructs an orthonormal
 TBN even when a mesh does not ship tangents. In the fragment shader `mapNormal()` samples two normal maps (fine-grain
 sand and sharper cliff detail), remaps them to tangent space, blends them by height, and multiplies them by the
-`normalStrength` slider exposed under **Window -> Normal Mapping Terrain**. This flow matches the tangent-space workflow
+`normalStrength` slider exposed under **Window -> Normal Mapping Terrain**. This flow is inspired by the method
 outlined in the LearnOpenGL normal mapping article [3].
 
-Different texture sources disagree on the Y axis, so I added a **Flip Normal Y** checkbox that simply negates the green
-channel when we import DirectX-style maps. There is also a master **Use Normal Map** toggle if we need to benchmark the
-effect on performance. When the toggle is off the shader automatically falls back to the geometric normal.
+The **Use Normal Map** can be used to switch between normal map modes.
 
 TODO: Screenshot 1 - Terrain close-up with normal mapping on vs off.
 TODO: Screenshot 2 - UI showing the Normal Strength slider and Flip Normal Y checkbox.
@@ -106,7 +96,7 @@ https://tools.wwwtyro.net/space-3d/index.html#animationSpeed=1&fov=80&nebulae=tr
 https://sketchfab.com/3d-models/mars-base-2bc6660c63b24158bdded20ff5d2235e
 TODO
 
-### F6. Smooth Paths - me
+### F6. Smooth Paths
 
 The UFO autopilot is driven by the new `SmoothPath` helper. On initialization I sample `m_segmentCount` control points
 on a circle (radius, center, and height are all adjustable in the UI), convert the Catmull-Rom spline into at least
@@ -121,7 +111,7 @@ is closed and sampled densely the UFO model from [1] loops smoothly without tele
 TODO: Screenshot 1 - Path visualization enabled while the UFO follows it.
 TODO: Screenshot 2 - Smooth Path UI with path speed, segment count, and draw toggle visible.
 
-### F7. Hierarchical transformations - me
+### F7. Hierarchical transformations
 
 The rover is loaded as a collection of sub-meshes, so `RoverController::initialize()` inspects mesh names and bounds to
 auto-detect the body, wheel hubs, tires, and antenna. Each part gets its own model matrix inside `m_partMatrices`, and
@@ -146,7 +136,7 @@ gentle assymetry (one side mountains one side sea)
 https://adrianb.io/2014/08/09/perlinnoise.html
 https://iquilezles.org/articles/fbm/
 
-### FE. Move at constant speed along a Bezier curve - me
+### FE. Move at constant speed along a Bezier curve
 
 Uniform motion along a curved path looked wrong when some segments were denser than others, so I reparameterized the
 path by arc length. `SmoothPath::rebuildLUT()` now stores `(t, s)` samples per segment using five-point Gaussian
