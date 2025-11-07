@@ -14,6 +14,7 @@ class TerrainParameters
     int   renderDistance       = 3;
     float textureScale         = 25.0f;
     bool  useProceduralTerrain = true;
+    bool  useInfiniteTerrain   = true;
 };
 
 class TerrainMaterial
@@ -50,6 +51,7 @@ class Terrain
     float                        m_textureScale;
     bool                         m_generated = false;
     bool                         m_useProceduralTerrain;
+    bool                         m_useInfiniteTerrain;
     std::vector<TerrainMaterial> m_materials;
 
     std::map<std::pair<int, int>, std::unique_ptr<GPUMesh>> m_tiles;

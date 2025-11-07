@@ -227,18 +227,21 @@ void RoverController::updateMatrices(float dt)
     for (size_t i = 0; i < m_partMatrices.size(); ++i)
         m_partMatrices[i] = Mrover;
 
-    for (size_t i = 0; i < m_wheelIdx.size(); ++i)
+    if (m_useHiearchicalTrans)
     {
-        const int wheelIdx = m_wheelIdx[i];
-        const int tireIdx  = (i < m_tireIdx.size()) ? m_tireIdx[i] : -1;
+        for (size_t i = 0; i < m_wheelIdx.size(); ++i)
+        {
+            const int wheelIdx = m_wheelIdx[i];
+            const int tireIdx  = (i < m_tireIdx.size()) ? m_tireIdx[i] : -1;
 
-        glm::mat4 rotation = glm::rotate(glm::mat4(1.0f), -m_wheelAngle, glm::normalize(m_spinAxis[i]));
-        glm::mat4 spin     = aboutPivot(m_spinPivot[i], rotation);
+            glm::mat4 rotation = glm::rotate(glm::mat4(1.0f), -m_wheelAngle, glm::normalize(m_spinAxis[i]));
+            glm::mat4 spin     = aboutPivot(m_spinPivot[i], rotation);
 
-        if (wheelIdx >= 0 && static_cast<size_t>(wheelIdx) < m_partMatrices.size())
-            m_partMatrices[wheelIdx] = Mrover * spin;
-        if (tireIdx >= 0 && static_cast<size_t>(tireIdx) < m_partMatrices.size())
-            m_partMatrices[tireIdx] = Mrover * spin;
+            if (wheelIdx >= 0 && static_cast<size_t>(wheelIdx) < m_partMatrices.size())
+                m_partMatrices[wheelIdx] = Mrover * spin;
+            if (tireIdx >= 0 && static_cast<size_t>(tireIdx) < m_partMatrices.size())
+                m_partMatrices[tireIdx] = Mrover * spin;
+        }
     }
 }
 
@@ -249,7 +252,6 @@ glm::mat4 RoverController::aboutPivot(const glm::vec3& pivot, const glm::mat4& r
 
 void RoverController::renderImGui()
 {
-    ImGui::Text("Rover");
-    ImGui::DragFloat3("Rover pos", &m_roverPos[0], 0.05f);
-    ImGui::SliderFloat("Wheel speed", &m_wheelSpeed, 0.0f, 10.0f);
+    ImGui::Text("Hierarchical transformations");
+    ImGui::Checkbox("Use hierarchical transformations", &m_useHiearchicalTrans);
 }

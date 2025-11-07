@@ -22,8 +22,10 @@ uniform bool normalFlipY;
 uniform samplerCube skyboxDay;
 uniform samplerCube skyboxNight;
 uniform mat4 skyboxRotation;
-uniform bool useEnvironmentalMapping;
 uniform float skyboxBlendFactor;// 0 = night, 1 = day
+uniform bool useEnvironmentalMapping;
+uniform float envStrength;
+
 
 #define NR_MATERIALS 2
 struct TerrainMaterial {
@@ -290,9 +292,9 @@ void main() {
         finalColor += color * 0.5;
     }
 
-    if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * ks * 0.8;// TODO - should use proper reflection parameter instead of ks + add refraction
+    if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * ks * envStrength;
 
-    if (isTerrain) finalColor *= computeAo();
+    if (isTerrain && hasTexCoords) finalColor *= computeAo();
 
     if (hasTexCoords || useMaterial) { fragColor = vec4(clamp(finalColor, 0.0, 1.0), transparency); }
     else { fragColor = vec4(normal, 1); }

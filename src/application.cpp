@@ -316,7 +316,6 @@ class Application
                     glUniform1i(m_litShader.getUniformLocation("hasTexCoords"), GL_FALSE);
                     glUniform1i(m_litShader.getUniformLocation("useMaterial"), m_useMaterial);
                 }
-                glUniform1i(m_litShader.getUniformLocation("useEnvironmentalMapping"), m_useEnvironmentalMapping);
                 glUniform1i(m_litShader.getUniformLocation("useNormalMap"), GL_FALSE);
                 glUniform1i(m_litShader.getUniformLocation("hasTangents"), GL_FALSE);
 
@@ -348,7 +347,6 @@ class Application
                     glUniform1i(m_litShader.getUniformLocation("hasTexCoords"), GL_FALSE);
                     glUniform1i(m_litShader.getUniformLocation("useMaterial"), m_useMaterial);
                 }
-                glUniform1i(m_litShader.getUniformLocation("useEnvironmentalMapping"), m_useEnvironmentalMapping);
                 glUniform1i(m_litShader.getUniformLocation("useNormalMap"), GL_FALSE);
                 glUniform1i(m_litShader.getUniformLocation("hasTangents"), GL_FALSE);
 
@@ -560,6 +558,8 @@ class Application
         ImGui::Begin("Window");
 
         const char* viewpoints[] = {"World View", "Object View", "Rover View"};
+        ImGui::Checkbox("Wireframe", &m_wire_frame_enabled);
+
         ImGui::Combo("Viewpoint", &m_selectedViewpoint, viewpoints, 3);
         if (m_selectedViewpoint == 0)
         {
@@ -595,9 +595,15 @@ class Application
         ImGui::Text("Shading");
         const char* modes[] = {"Default", "Albedo", "Lambert", "Phong", "Blinn-Phong", "PBR"};
         ImGui::Combo("Mode", &m_shadingMode, modes, 6);
-        ImGui::Checkbox("Add Diffuse", &m_useDiffuseInSpecular);
-        ImGui::Checkbox("Use Environmental Mapping", &m_useEnvironmentalMapping);
+        ImGui::Checkbox("Add Diffuse to Phong", &m_useDiffuseInSpecular);
+
+        ImGui::Separator();
+        ImGui::Text("Material Textures");
+        ImGui::Checkbox("Use Material Texture", &m_useTexture);
         ImGui::Checkbox("Use material if no texture", &m_useMaterial);
+
+        ImGui::Separator();
+        ImGui::Text("Shadows for multiple lights");
         ImGui::Checkbox("Use Shadows", &m_useShadows);
 
         ImGui::Separator();
@@ -607,25 +613,26 @@ class Application
         ImGui::Checkbox("Flip Normal Y", reinterpret_cast<bool*>(&m_normalFlipY));
 
         ImGui::Separator();
+        ImGui::Text("Environmental Mapping");
+        ImGui::Checkbox("Use Skybox", &m_useSkybox);
+        ImGui::Checkbox("Use Environmental Map", &m_useEnvironmentalMapping);
+        ImGui::SliderFloat("Environmental map Strength", &m_envMapStrength, 0.0f, 1.0f);
+
+        ImGui::Separator();
         m_ufoController.renderImGui();
 
         ImGui::Separator();
-        ImGui::Text("Terrain");
-        ImGui::Checkbox("Wireframe", &m_wire_frame_enabled);
-        ImGui::Checkbox("Use Texture", &m_useTexture);
+        m_roverController.renderImGui();
 
         ImGui::Separator();
-        m_roverController.renderImGui();
+        ImGui::Text("Procedural Terrain");
         ImGui::Checkbox("Use Procedural generated terrain", &m_terrainParameters.useProceduralTerrain);
-        ImGui::SliderFloat("Texture Scale", &m_terrainParameters.textureScale, 1.0f, 100.0f);
+        ImGui::Checkbox("Use Infinite terrain", &m_terrainParameters.useInfiniteTerrain);
 
         if (ImGui::Button("Regenerate Terrain"))
         {
             m_terrain.setParameters(m_terrainParameters);
         }
-
-        ImGui::Separator();
-        ImGui::Checkbox("Use Skybox", &m_useSkybox);
 
         ImGui::Separator();
         ImGui::Checkbox("Animate Day / Night Cycle", &m_animateDayCycle);
@@ -654,6 +661,9 @@ class Application
                            glm::value_ptr(skyboxRotation));
         glUniform1f(m_litShader.getUniformLocation("skyboxBlendFactor"), t);
         glUniform1i(m_litShader.getUniformLocation("isTerrain"), GL_FALSE);
+
+        glUniform1i(m_litShader.getUniformLocation("useEnvironmentalMapping"), m_useEnvironmentalMapping);
+        glUniform1f(m_litShader.getUniformLocation("envStrength"), m_envMapStrength);
 
         for (int lightIndex = 0; lightIndex < 2; lightIndex++)
         {
@@ -687,7 +697,6 @@ class Application
 
         glUniform1i(m_litShader.getUniformLocation("hasTexCoords"), GL_FALSE);
         glUniform1i(m_litShader.getUniformLocation("useMaterial"), GL_TRUE);
-        glUniform1i(m_litShader.getUniformLocation("useEnvironmentalMapping"), m_useEnvironmentalMapping);
         glUniform1i(m_litShader.getUniformLocation("useNormalMap"), GL_FALSE);
         glUniform1i(m_litShader.getUniformLocation("hasTangents"), GL_FALSE);
 
@@ -738,6 +747,7 @@ class Application
     unsigned int m_skyboxVAO;
     float        m_skyboxRotation = 0.0f;
     bool         m_useSkybox      = true;
+    float        m_envMapStrength = 0.8f;
 
     // Lights
     struct Light
@@ -764,7 +774,7 @@ class Application
     Camera* m_activeCamera;
     int     m_selectedViewpoint{0};  // 0 = World, 1 = Object
 
-    TerrainParameters m_terrainParameters{60, 30.0f, 5, 40.0f, true};
+    TerrainParameters m_terrainParameters{60, 30.0f, 5, 40.0f, true, true};
     Terrain           m_terrain;
     bool              m_useProceduralTerrain = true;
 
