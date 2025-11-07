@@ -95,15 +95,16 @@ TODO
 
 ### F6. Smooth Paths
 
-The UFO autopilot is driven by the new `SmoothPath` helper. On initialization I sample `m_segmentCount` control points
-on a circle (radius, center, and height are all adjustable in the UI), convert the Catmull-Rom spline into at least
-three cubic Bezier segments via `catmullRomClosedToBeziers`, and store an arc-length lookup table. The path is rendered
-with `m_unlitShader` whenever the **Draw path** checkbox under **Smooth Path (UFO)** is enabled, so we can visually
-debug the curve and satisfy the "toggleable curve rendering" requirement.
+The UFO autopilot function is made possible through the `SmoothPath` class.
+There are a number of bezier segment samples placed in a circle like area
+(center, radius, and height are all editable in the UI). Catmull-Rom splines make it easy to pass through every waypoint
+with nice curvature, so `catmullRomClosedToBeziers()` converts that spline into a chain of cubic Bezier segments that the
+rest of the path code can evaluate efficiently. The `m_segmentCount` slider simply controls how many samples we take
+around the circle, which changes how wavy the final loop becomes.
 
-Gameplay-wise you can press **UFO follows path** to hand control over to the autopilot, then tweak **Path speed**, **Bezier
-segments**, or even drag the **Orbit center/radius/height** sliders to reshape the path in real time. Because the path
-is closed and sampled densely the UFO model from [1] loops smoothly without teleporting.
+Toggling **Draw path** renders the polyline with `m_unlitShader`, which both proves the "renderable curve" requirement
+and doubles as a debugging overlay. When **UFO follows path** is enabled, ImGui exposes live controls for **Path speed**,
+**Bezier segments**, and the orbit transform, so you can sculpt the path in real time while the UFO keeps flying.
 
 TODO: Screenshot 1 - Path visualization enabled while the UFO follows it.
 TODO: Screenshot 2 - Smooth Path UI with path speed, segment count, and draw toggle visible.
