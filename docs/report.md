@@ -53,6 +53,15 @@ recalculated with object data to always maintain the fixed position behind and a
 Switching between cameras works via the UI dropdown, and the setUserInteraction() is called accordingly to choose the
 active camera. Active camera is then used to calculate the view matrix which is passed to the shaders.
 
+![Object view](images/world-view.png)  
+**World view**
+
+![Object view](images/ufo-view.png)  
+**Object view - UFO**
+
+![World view](images/rover-view.png)  
+**Object view - Rover**
+
 ### F2. Advanced Shading
 
 We extended `shaders/shader_lit_frag.glsl` to switch between Lambert, Phong, Blinn-Phong, Albedo,
@@ -83,13 +92,18 @@ function as struct TerrainMaterial. In the shader we `fragTexCoord` to sample th
 and linearly interpolate between them based on the height of the terrain (Between heights 1.0 and 5.0 for Sandstone and
 Stone, respectively).
 
-TODO: usage
-
 **UI:** With checkbox `Use Material Texture` you can turn usage of textures on and off. (Note: Usage of Normal Map is
 controlled in Normal Mapping section). Checkbox `Use material if no textures` controls if basic material properties are
 used if no textures are available. If unchecked, there will be a debug view, showing surface normals.
 
-TODO: screenshots
+![Material textures](images/mat-textures.png)  
+**Material textures**
+
+![Without material textures](images/not-mat-textures.png)  
+**Without material textures (Also Normal Mapping disabled)**
+
+![Debug view](images/debug.png)  
+**Debug view - normals**
 
 ### F4. Normal Mapping
 
@@ -136,6 +150,11 @@ Used textures for skybox are explained in section FE4. Day Night cycle.
 - Checkbox `Use Skybox` toggles rendering skybox on and off.
 - Checkbox `Use Environmental Map` toggles environmental mapping on and off.
 - slider `Environmental Map Strengts` controls the strength of the reflection.
+
+![Skybox](images/skybox.png)  
+**Skybox**
+![Environmental mapping](images/environmental-mapping.png)  
+**Environmental mapping**
 
 ### F6. Smooth Paths
 
@@ -207,6 +226,11 @@ calculated shadow coefficient with the final color.
 **UI:**
 - Checkbox `Use Shadows` toggles rendering shadows on and off.
 
+![Shadows](images/shadows.png)  
+**Shadows**
+![Shadows disabled](images/shadows-disabled.png)  
+**Shadows disabled**
+
 ### FE3. Procedural generated terrain
 
 We implemented terrain using procedural terrain generation. Additionally, we implemented infinite terrain generation by
@@ -246,6 +270,11 @@ the surface.
 - Button `Regenerate terrain` - when changing above values, you should regenerate terrain by clicking this button to see
   the changes.
 
+![Flat terrain](images/flat-terrain.png)  
+**Flat terrain**
+![Procedural terrain](images/procedural-terrain.png)  
+**Procedural terrain**
+
 ### FE4. Day Night cycle
 
 To simulate a day night cycle, we apply a motion to our light sources. We use sinusoidal motion to simulate the
@@ -265,6 +294,13 @@ day and night. All skybox images were generated using Space 3D Skybox Generator 
 - Checkbox `Use Skybox` toggles rendering skybox on and off.
 - Checkbox `Use Environmental Map` toggles environmental mapping on and off.
 - slider `Environmental Map Strengts` controls the strength of the reflection.
+
+![Day](images/day.png)  
+**Day**
+![Night](images/night.png)  
+**Night**
+![Light sources](images/light-sources.png)  
+**Light sources**
 
 ---
 
