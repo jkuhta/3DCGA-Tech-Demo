@@ -74,6 +74,7 @@ ensure orthogonality. This is to ensure the fragment shader knows how to rotate 
 This approach takes inspiration from the method described in LearnOpenGL's normal mapping chapter [3].
 
 The **Use Normal Map** can be used to switch between normal map modes.
+We tried a single normal texture first, but layering two maps by height gave the dunes more contrast, so that is used in the final approach.
 
 ![Normal mapping disabled](images/normal-mapping-off.png)  
 **Terrain without Normal Map**
@@ -98,7 +99,7 @@ waypoints we place, higher values produce a rounder loop, lower values make the 
 
 Toggle the **Draw path** box to render the path via `m_unlitShader`, to have a nice visual for the curve.
 When enabling **UFO follows path**, live controls for **Path speed**, **Bezier
-segments**, are accessable so the loop can be reshaped while the UFO keeps flying.
+segments**, are accessable so the loop can be reshaped while the UFO keeps flying. I used Catmull-Rom points and converted them to beziers because it made it easier to see the rounded curves during debugging
 
 ![Smooth path with 3 segments](images/bezier-curve-3-segments.png)  
 **Bezier curve with 3 segments**
@@ -114,7 +115,7 @@ transform inside `m_partMatrices`, and `updateMatrices()` first applies the full
 `aboutPivot()` gets used to rotate each wheel around its own center. For this feature, I took inspiration from the transformation and model tutorials from OpenGL [7][8], and implemented it in our code.
 
 `updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. Then the rover can be used to move it with the arrow keys. The per part matrices are passed
-straight into `Application::drawPartLit`, to make every wheel spins, while remaining attached to the main
+straight into `Application::drawPartLit`, to make every wheel spins, while remaining attached to the main body.
 
 ![Rover before steering input](images/rover-before-turning.png)  
 **Rover before moving**
@@ -142,7 +143,7 @@ is travelled on a segment, and `SmoothPath::sample()` follows that to find the m
 distance[4]. The controller ensures that both representations match: when **Constant speed** is checked,
 `m_ufoS` advances in meters per second, otherwise we simply step along the Bezier parameter.
 
-The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amont to 3 segments.
+The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amont to 3 segments. I also considered easing the acceleration spikes, but arc-length reparameterization ensures uniform travel even if the path control points change, so this solution is used.
 
 ![Before constant speed toggle](images/bezier-curve-constans-speed-before.png)  
 **UFO following the path without constant speed, you can see the speed fluctuating**
