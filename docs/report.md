@@ -29,18 +29,6 @@ This tech demo showcases multiple real-time rendering techniques implemented in 
 All features are toggleable from the in-app UI, and the scene demonstrates the integration of advanced shading,
 animation, and procedural effects.
 
-## Implemented Features
-
-Below is an overview of all implemented features and where they can be toggled in the UI.
-( ** I Think this table is redundant ** )
-
-| ID  | Feature             | Description                                   | ImgUi                | Hotkey  | Time spent |
-| --- | ------------------- | --------------------------------------------- | -------------------- | ------- | ---------- |
-| F1  | Multiple viewpoints | Switching between world view and object view. | Dropdown: Viewpoint  | 1/2     | 3h         |
-| F2  | Basic shading:      | Diffuse-only per-fragment shading (uses Kd).  | Dropdown: Shading    | 3/4/5/6 | 2h         |
-| F3  | Material controls   | Kd,Ks,Shininess,Roughness                     | Colorpickers,sliders | —       | 0.5h       |
-| F4  | One point light     | Editable position and color                   | Sliders              | —       | 0.5h       |
-
 ### F1. Multiple viewpoints
 
 This feature allows the user to switch between the world view and the object view. World view is where the user can
@@ -95,16 +83,16 @@ TODO
 
 ### F6. Smooth Paths
 
-The UFO autopilot function is made possible through the `SmoothPath` class.
-There are a number of bezier segment samples placed in a circle like area
-(center, radius, and height are all editable in the UI). Catmull-Rom splines make it easy to pass through every waypoint
-with nice curvature, so `catmullRomClosedToBeziers()` converts that spline into a chain of cubic Bezier segments that the
-rest of the path code can evaluate efficiently. The `m_segmentCount` slider simply controls how many samples we take
-around the circle, which changes how wavy the final loop becomes.
+`SmoothPath` is used to make a path for the UFO to follow. For this funcition evenly spaced waypoints on a circle are dropped (center, radius, and
+height all have ImGui sliders). Those points within the circle use a Catmull-Rom spline because that curve automatically passes
+through every point and gives smooth tangents. The helper then calls
+`catmullRomClosedToBeziers()` to convert the spline into cubic Bezier segments, which the rest of the system (rendering,
+arc-length sampling, constant-speed motion) can work with [4][5]. The `m_segmentCount` slider controls the amount of
+waypoints we place, higher values produce a rounder loop, lower values make the circle more edgy.
 
-Toggling **Draw path** renders the polyline with `m_unlitShader`, which both proves the "renderable curve" requirement
-and doubles as a debugging overlay. When **UFO follows path** is enabled, ImGui exposes live controls for **Path speed**,
-**Bezier segments**, and the orbit transform, so you can sculpt the path in real time while the UFO keeps flying.
+Toggle the **Draw path** box to render the path via `m_unlitShader`, to have a nice visual for the curve.
+When enabling **UFO follows path**, live controls for **Path speed**, **Bezier
+segments**, are accessable so the loop can be reshaped while the UFO keeps flying.
 
 TODO: Screenshot 1 - Path visualization enabled while the UFO follows it.
 TODO: Screenshot 2 - Smooth Path UI with path speed, segment count, and draw toggle visible.
@@ -186,20 +174,8 @@ de Vries, J. (n.d.). Physically Based Rendering. Available at: https://learnopen
 [3] **LearnOpenGL - Normal Mapping**  
 de Vries, J. (n.d.). Normal Mapping. Available at: https://learnopengl.com/Advanced-Lighting/Normal-Mapping
 
-[4] **LotPixel Ground Texture Library**  
-LotPixel. (n.d.). Free ground textures. Available at: https://www.lotpixel.com/texture-library/ground-textures?credit=free&page=4
-
-[5] **Space 3D Skybox Generator**  
-wwwtyro. (2014). Procedural nebula skybox tool. Available at: https://tools.wwwtyro.net/space-3d/index.html
-
-[6] **Mars Base Environment**  
-Sketchfab creator Astex (2019). Mars Base. Available at: https://sketchfab.com/3d-models/mars-base-2bc6660c63b24158bdded20ff5d2235e
-
-[7] **Perlin Noise Notes**  
-Biagioli, A. (2014). Perlin Noise explained. Available at: https://adrianb.io/2014/08/09/perlinnoise.html
-
-[8] **Fractal Brownian Motion**  
-Quilez, I. (2012). fbm. Available at: https://iquilezles.org/articles/fbm/
-
-[9] **A Primer on Bezier Curves - Arc Length**  
+[4] **A Primer on Bezier Curves - Arc Length**  
 Pomax (2023). Arc length parameterization. Available at: https://pomax.github.io/bezierinfo/#arclength
+
+[5] **Catmull-Rom to Bezier Conversion**  
+Pomax (2023). Catmull-Rom splines. Available at: https://pomax.github.io/bezierinfo/#catmullconv
