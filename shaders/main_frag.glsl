@@ -279,9 +279,7 @@ void main() {
 
             vec3 ambient = albedo * 0.15;
 
-            if (!isTerrain)// do not use pbr for terrain
             color = ambient + Lo;
-            else color = albedo * diff + specular * blinnSpec;
 
         } else {
             color = normal;

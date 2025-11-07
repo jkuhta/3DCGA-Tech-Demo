@@ -7,19 +7,21 @@
 
 ---
 
-(for the percents we just did an estimate for now idk tbh)
-
 ## Group Members and Work Division
 
-| Student Name      | Implemented Features                            | Percentage Indication per Feature |
-| ----------------- | ----------------------------------------------- | --------------------------------- |
-| Darian Samsoedien | - Advanced shading & PBR pipeline               | 10%                               |
-|                   | - Normal mapping                                | 10%                               |
-|                   | - Smooth Bezier path                            | 10%                               |
-|                   | - Hierarchical rover animation & wheel movement | 10%                               |
-|                   | - Constant speed Bezier traversal               | 10%                               |
-| Jan Kuhta         | - Multiple viewpoints                           | 5%                                |
-|                   | - TODO: document remaining feature              | 5%                                |
+| Student Name          | Feature ID | Implemented Features                          | Percentage Indication per Feature |
+|-----------------------|------------|-----------------------------------------------|-----------------------------------|
+| **Darian Samsoedien** | F2         | Advanced shading & PBR pipeline               | 10%                               |
+|                       | F4         | Normal mapping                                | 10%                               |
+|                       | F6         | Smooth Bezier path                            | 10%                               |
+|                       | F7         | Hierarchical rover animation & wheel movement | 10%                               |
+|                       | FE1        | Constant speed Bezier traversal               | 10%                               |
+| **Jan Kuhta**         | F1         | Multiple viewpoints                           | 10%                               |
+|                       | F3         | Material controls                             | 10%                               |
+|                       | F5         | Skybox and environmental mapping              | 10%                               |
+|                       | FE2        | Shadows for multiple light sources            | 10%                               |
+|                       | FE3        | Procedurally generated infinite terrains      | 15%                               |
+|                       | FE4        | Changing lighting conditions                  | 5%                                |
 
 ---
 
@@ -27,16 +29,22 @@
 
 This tech demo showcases multiple real-time rendering techniques implemented in C++ and OpenGL.  
 All features are toggleable from the in-app UI, and the scene demonstrates the integration of advanced shading,
-animation, and procedural effects.
+animation, and procedural effects. Below we describe the implementation of each feature, including the UI controls and
+screenshots.
 
 ### F1. Multiple viewpoints
 
-This feature allows the user to switch between the world view and the object view. World view is where the user can
+This feature allows the user to switch between the world view and the object views. World view is where the user can
 move the camera freely around the scene (W, S, A, D, R, F and rotate with the mouse). Object view is where the
-camera is fixed behind the object, and the user can move the object around (W, S, A, D) while the camera follows.
+camera is fixed behind the object, and the user can move the object around while the camera follows. There are two main
+objects, UFO (W, S, A, D, Space) [1] and rover (Left, Right, Up, Down) [6].
 
 Dropdown: Viewpoint + select viewpoint option
-Hotkey: 1 (World view) / 2 (Object view)
+Hotkeys:
+
+- 1 (World view)
+- 2 (Object view - UFO) Movement: W, S, A, D, Space
+- 3 (Object view - Rover) Movement: Left, Right, Up, Down
 
 This feature was implemented similarly to exercise 4.1, using the Camera class from camera.cpp. The World View
 camera behaves similarly to exercise 4.1. On the other hand, the Object View camera gets information about object
@@ -61,11 +69,27 @@ For the PBR functionality we took inspiration from LearnOpenGL: using `D_GGX` to
 
 # F3. Material controls
 
-Editable **Kd**, **Ks**, **Shininess**, **Roughness**.
-The shadingModes struct was reused from excerice 3, and the values are editable by the gui.
+We used several different material properties to control the appearance of the terrain and the main objects. For the
+main objects, the material properties were read from the .mtl files and passed directly to the shader in the
+`GPUMesh()`. Each object consists of several meshes, and each mesh has its own material properties in .mtl file.
+constructor. For the main meshes, the material properties we used were **Kd**, **Ks**, **Shininess**, and
+**Transparency**. **Metallic** and **Roughness** were calculated from **Kd** and **Ks**.
 
-**UI:** Color pickers **Kd**, **Ks**; sliders **Shininess**, **Roughness**  
-**Hotkeys:** —
+For the terrain, we used the material textures. There are two different terrain materials: Sandstone [9] and Stone [10].
+For each
+material, we used the following texture maps: **Albedo**, **Normal**, **Roughness**, **Specular** and **Ambient
+Occlusion**. The maps are parsed as Texture objects, and we bind them to the shader in the `Terrain::bindMaterial()`
+function as struct TerrainMaterial. In the shader we `fragTexCoord` to sample the texture maps. We sample both materials
+and linearly interpolate between them based on the height of the terrain (Between heights 1.0 and 5.0 for Sandstone and
+Stone, respectively).
+
+TODO: usage
+
+**UI:** With checkbox `Use Material Texture` you can turn usage of textures on and off. (Note: Usage of Normal Map is
+controlled in Normal Mapping section). Checkbox `Use material if no textures` controls if basic material properties are
+used if no textures are available. If unchecked, there will be a debug view, showing surface normals.
+
+TODO: screenshots
 
 ### F4. Normal Mapping
 
@@ -82,11 +106,36 @@ We tried a single normal texture first, but layering two maps by height gave the
 ![Normal mapping enabled](images/normal-mapping-on.png)  
 **Terrain with Normal Map**
 
-### F5. Environmental mapping
+### F5. Skybox and environmental mapping
 
-https://tools.wwwtyro.net/space-3d/index.html#animationSpeed=1&fov=80&nebulae=true&pointStars=true&resolution=1024&seed=1ku1w9tim0u8&stars=true&sun=false
-https://sketchfab.com/3d-models/mars-base-2bc6660c63b24158bdded20ff5d2235e
-TODO
+To implement environmental mapping, we first needed to implement a skybox using the cubemap technique [15]. We created a
+class
+`Skybox` with function `loadCubemap()` that loads a cubemap from a list of 6 images and `setCubemapParameters()` that
+sets cubemap parameters. Now that we had a cubemap, we rendered skybox using a separate shader `skybox.glsl` and
+sampling the uniform samplerCube. We optimised the performance such, that we rendered the skybox after all other
+renders. This way, many pixels were discarded during depth test. To make this work, we adjusted the vertex shader to
+output a depth value of 1.0 by setting `gl_Position = pos.xyww`, ensuring the skybox always appears behind all other
+objects.
+
+Having the cubemap, it was now possible to implement environmental mapping. For that, we used Reflection, which is a
+property, where the object reflects the color of the environment. We passed the uniform samplerCube to the main shader.
+We calculated the reflection vector using the normal and the view vector and used it to sample the cubemap. To apply the
+reflection, we added the reflection color to the final color, multiplying it bu metallic coefficient and strength
+coefficient, set in the UI.
+
+Another technique for environmental mapping is Refraction, which is the change in the direction of light due to the
+change
+of the material the light flows through. Refraction is usually used for water-like surface in combination with
+reflection. Due to time limitations, we could not implement water-like surface, therefore, only reflection was used for
+environmental mapping.
+
+Used textures for skybox are explained in section FE4. Day Night cycle.
+
+**UI:**
+
+- Checkbox `Use Skybox` toggles rendering skybox on and off.
+- Checkbox `Use Environmental Map` toggles environmental mapping on and off.
+- slider `Environmental Map Strengts` controls the strength of the reflection.
 
 ### F6. Smooth Paths
 
@@ -124,17 +173,7 @@ straight into `Application::drawPartLit`, to make every wheel spins, while remai
 **Rover after moving**
 Note: This feature can be best seen in the video.
 
-### FX. Procedural generated terrain
-
-valueNoise vs Perlin noise
-FBM
-different textures for different heights: https://www.lotpixel.com/texture-library/ground-textures?credit=free&page=4
-flat terrain near the base
-gentle assymetry (one side mountains one side sea)
-https://adrianb.io/2014/08/09/perlinnoise.html
-https://iquilezles.org/articles/fbm/
-
-### FE. Move at constant speed along a Bezier curve
+### FE1. Move at constant speed along a Bezier curve
 
 Added a toggle for the UFO to move at constant speed along the bezier curve, without this feature the speed fluctuates along the curve.
 Before uniform motion along a curved path looked wrong when some segments were denser than others, so we reparameterized the
@@ -151,12 +190,81 @@ The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant spe
 ![After constant speed toggle](images/bezier-curve-constant-speed-after.png)  
 **UFO following the path with constant speed, the speed is not fluctuating**
 
-### F. Day Night cycle
+### FE2. Shadows for multiple light sources
 
-sun movement - trigonometry
-skybox blending
+Our demo features two point light sources. Therefore, we implemented shadows for those two light sources. Even though
+our implementation includes only two light sources, our code is structured in for loop; therefore, we could easily add
+more lights to the scene to render even more shadows. For demo purposes, we decided to use only two.
 
-###
+Shadows are implemented by extending the code from exercise 4. First, we generate framebuffers for each light source.
+In `Application::updatE()` we first perform a shadow pass for each light source. For each light source. We want to
+capture shadows from all our objects (Base, UFO and Rover), as well as the terrain, so we render all meshes to a depth
+texture, for each light source. We use simple shaders (shadow.vert and shadow.frag) to render the depth texture to the
+depth buffer, similarly to exercise 4. We pass all the depth textures to the main shader, where we sample them to
+determine if the fragment is in the shadow or not. We also perform a PCF to reduce the shadow acne. We multiply the
+calculated shadow coefficient with the final color.
+
+**UI:**
+- Checkbox `Use Shadows` toggles rendering shadows on and off.
+
+### FE3. Procedural generated terrain
+
+We implemented terrain using procedural terrain generation. Additionally, we implemented infinite terrain generation by
+loading / unloading tiles on the fly.
+For Terrain we are using a separate class `Terrain`. We call `Terrain::update()` in each loop to update the terrain
+based on the camera position. To implement infinite terrain we using a tiling technique. Each tile has its own x and z
+coordinates, based on tileSize. So in every update, we find the tile under the camera. At each point in time, we render
+`renderDistance` tiles in each direction, forming a grid. Every time the camera moves, we check if new tiles needs to bo
+loaded or unloaded. To load tiles we call `Terrain::loadTile()` and to unload tiles we call `Terrain::unloadTile()`. If
+a new tile has to be drawn, we call `Terrain::createTileMesh()`, which creates vertices and triangles based on parameter
+`subdivisions` and calculates triangle normals.
+
+Each vertex in the created tile gets its position in the world. If checkbox `Use Procedural generated terrain` is not
+checked, the terrain is flat (y coordinate is 0).
+In another case, we set height of each vertex with `Terrain::getTerrainHeight()` function. To generate varied terrain
+heights procedurally, we use Perlin noise [13] combined with fractal Brownian motion (FBM) [14]. Perlin noise provides
+smooth,
+continuous pseudo-random values over 2D space, which avoids the blocky artifacts of simpler techniques like value noise.
+FBM enhances Perlin noise by summing multiple layers (octaves) of noise at increasing frequencies and decreasing
+amplitudes, producing natural-looking detail across scales. Compared to value noise, which interpolates random values at
+grid points, Perlin noise produces smoother gradients and fewer sharp transitions, making it more suitable for realistic
+terrain. Because of that, we decided to use Perlin noise. Only Perlin noise, however, did not yet produce
+natural-looking terrain. To improve it, we used several loops of FBM and adjusted parameters `amplitude, frequency and
+persistance`. We tweaked the algorithm in a way to produce a flat surface near the (0,0,0) to place our main objects.
+Also, we added a slight asymmetry along the x-axis to produce hills on one side and lower areas on the other side.
+
+By adding several layers of terrain textures, material textures, and normal mapping, we achived a natural looking
+terrain.
+
+When moving the object (UFO) around, there can be collisions with the terrain. To prevent this, we call
+`Terrain::getTerrainHeight()` also in `updateObjectMovement()` function and update UFO position to always float above
+the surface.
+
+**UI:**
+- Checkbox `Use Procedural generated terrain` toggles rendering procedural terrain on and off (off -> flat terrain)
+- Checkbox `Use Infinite terrain` toggles rendering infinite terrain on and off
+- Button `Regenerate terrain` - when changing above values, you should regenerate terrain by clicking this button to see
+  the changes.
+
+### FE4. Day Night cycle
+
+To simulate a day night cycle, we apply a motion to our light sources. We use sinusoidal motion to simulate the
+movement of the two light sources, which is relative to the daytime coefficient [0.0,1.0], which is incremented in each
+update. The second light source has a slight offset to the other. We update positions for each light source in
+`Application::updateLights()` and calculate new light space matrices, which are passed to the shaders. Since shadows are
+also updated in each update, we can see that the shadows are moving according to the light source movement.
+
+As described in
+section F5, we use skybox. We use two different sets of six images for the skybox, one for the day and one for the
+night.
+We pass both samplerCubes to the main shader, and there we blend them by using interpolation to simulate the transition
+between
+day and night. All skybox images were generated using Space 3D Skybox Generator [11].
+
+**UI:**
+- Checkbox `Use Skybox` toggles rendering skybox on and off.
+- Checkbox `Use Environmental Map` toggles environmental mapping on and off.
+- slider `Environmental Map Strengts` controls the strength of the reflection.
 
 ---
 
@@ -171,12 +279,6 @@ skybox blending
 ---
 
 ## References
-
-Include citations or URLs for:
-
-- Any external tutorials, documentation, or books used [1]
-- Third-party models, textures, or assets (with licenses)
-- Any code snippets or ideas adapted (clearly referenced)
 
 [1] **UFO 3D Model**  
 Nieves, H. (2013). UFO 3D model. Available at: https://free3d.com/3d-model/ufo-21509.html  
@@ -202,3 +304,29 @@ de Vries, J. (n.d.). Transformations. Available at: https://learnopengl.com/Gett
 
 [8] **LearnOpenGL - Model Loading**  
 de Vries, J. (n.d.). Model Loading. Available at: https://learnopengl.com/Model-Loading/Model
+
+[9] **LotPixel Material texture - Sandstone**
+Free Natural Coarse Sandstone Texture (409). Available
+at: https://www.lotpixel.com/texture/free-natural-coarse-sandstone-texture-409
+License: Free for personal and commercial use
+
+[10] **LotPixel Material texture - Stone**
+Free Rugged Natural Stone Texture (420). Available
+at: https://www.lotpixel.com/texture/free-rugged-natural-stone-texture-420
+License: Free for personal and commercial use
+
+[11] **Space 3D Skybox Generator**  
+wwwtyro. (2014). Procedural nebula skybox tool. Available at: https://tools.wwwtyro.net/space-3d/index.html
+License: Free for personal and commercial use
+
+[12] **Mars Base Environment**  
+Sketchfab creator Astex (2019). Mars Base. Available at: https://sketchfab.com/3d-models/mars-base-2bc6660c63b24158bdded20ff5d2235e
+
+[13] **Perlin Noise Notes**  
+Biagioli, A. (2014). Perlin Noise explained. Available at: https://adrianb.io/2014/08/09/perlinnoise.html
+
+[14] **Fractal Brownian Motion**  
+Quilez, I. (2012). fbm. Available at: https://iquilezles.org/articles/fbm/
+
+[15] **LearnOpenGL - Cubemaps**  
+de Vries, J. (n.d.). Normal Mapping. Available at: https://learnopengl.com/Advanced-OpenGL/Cubemaps
