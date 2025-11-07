@@ -3,8 +3,8 @@
 #include <framework/disable_all_warnings.h>
 DISABLE_WARNINGS_PUSH()
 #include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 DISABLE_WARNINGS_POP()
 
 #include <framework/window.h>
@@ -38,18 +38,18 @@ class RoverController
     void renderImGui();
 
    private:
-    void updateControls(float dt, Window& window, bool useProceduralTerrain);
-    void updateMatrices(float dt);
+    void             updateControls(float dt, Window& window, bool useProceduralTerrain);
+    void             updateMatrices(float dt);
     static glm::mat4 aboutPivot(const glm::vec3& pivot, const glm::mat4& rotation);
 
    private:
     const std::vector<GPUMesh>* m_roverMeshes{nullptr};
 
-    std::vector<glm::mat4>  m_partMatrices;
-    std::vector<int>        m_wheelIdx;
-    std::vector<int>        m_tireIdx;
-    std::vector<glm::vec3>  m_spinPivot;
-    std::vector<glm::vec3>  m_spinAxis;
+    std::vector<glm::mat4> m_partMatrices;
+    std::vector<int>       m_wheelIdx;
+    std::vector<int>       m_tireIdx;
+    std::vector<glm::vec3> m_spinPivot;
+    std::vector<glm::vec3> m_spinAxis;
 
     struct PartInfo
     {
@@ -67,8 +67,8 @@ class RoverController
 
     float m_roverYaw{0.0f};
 
-    float m_wheelAngle{0.0f};
-    float m_wheelSpeed{2.5f};
+    float     m_wheelAngle{0.0f};
+    float     m_wheelSpeed{2.5f};
     glm::mat4 m_roverImportFix = glm::rotate(glm::mat4(1.0f), -glm::half_pi<float>(), glm::vec3(1, 0, 0));
 
     float m_wheelRadius{0.35f};
@@ -86,4 +86,6 @@ class RoverController
 
     bool m_upPrev{false};
     bool m_downPrev{false};
+
+    bool m_useHiearchicalTrans{true};
 };

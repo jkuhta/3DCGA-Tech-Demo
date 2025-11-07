@@ -92,11 +92,11 @@ void UfoController::rebuildPath()
 {
     using Vec3 = glm::vec3;
 
-    int         segmentCount = std::max(3, m_segmentCount);
-    m_segmentCount           = segmentCount;
-    const float radius       = m_orbitRadius;
-    const float height       = m_orbitHeight;
-    const Vec3  center       = m_orbitCenter;
+    int segmentCount   = std::max(3, m_segmentCount);
+    m_segmentCount     = segmentCount;
+    const float radius = m_orbitRadius;
+    const float height = m_orbitHeight;
+    const Vec3  center = m_orbitCenter;
 
     std::vector<Vec3> controlPoints;
     controlPoints.reserve(segmentCount);
@@ -263,13 +263,19 @@ void UfoController::renderPath(Shader& shader, const glm::mat4& viewMatrix, cons
 void UfoController::renderImGui()
 {
     ImGui::Text("Smooth Path (UFO)");
+    bool follow = (m_mode == Mode::Follow);
+    if (ImGui::Checkbox("UFO follows path", &follow))
+    {
+        if (follow)
+            enableFollow();
+        else
+            disableFollow();
+    }
     ImGui::Checkbox("Draw path", &m_drawPath);
     ImGui::SliderFloat("Path speed", &m_ufoPathSpeed, 0.0f, 15.0f);
-    ImGui::Text("Arc length s: %.2f / %.2f", m_ufoS, m_ufoPath.totalLength());
-    ImGui::Text("Bezier param: %.2f", m_ufoParam);
     ImGui::Text("Instant speed: %.2f", m_lastSpeed);
     int segmentCount = m_segmentCount;
-    if (ImGui::SliderInt("Bezier segments", &segmentCount, 3, 64))
+    if (ImGui::SliderInt("Number of cubic bezier segments", &segmentCount, 3, 10))
     {
         if (segmentCount != m_segmentCount)
         {
@@ -308,13 +314,4 @@ void UfoController::renderImGui()
     ImGui::DragFloat("Orbit height", &m_orbitHeight, 0.05f, -10.0f, 10.0f);
     if (ImGui::Button("Rebuild path"))
         rebuildPath();
-
-    bool follow = (m_mode == Mode::Follow);
-    if (ImGui::Checkbox("UFO follows path", &follow))
-    {
-        if (follow)
-            enableFollow();
-        else
-            disableFollow();
-    }
 }

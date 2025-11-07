@@ -81,9 +81,9 @@ class UfoController
     GLuint m_pathVBO{0};
     int    m_pathVertexCount{0};
 
-    float     m_orbitRadius{6.0f};
-    float     m_orbitHeight{5.0f};
-    glm::vec3 m_orbitCenter{-8.0f, 0.0f, -3.0f};
+    float     m_orbitRadius{4.0f};
+    float     m_orbitHeight{7.0f};
+    glm::vec3 m_orbitCenter{0.0f, 0.0f, 0.0f};
 
     Mode m_mode{Mode::Free};
 };
