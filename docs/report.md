@@ -9,19 +9,19 @@
 
 ## Group Members and Work Division
 
-| Student Name          | Feature ID | Implemented Features                          | Percentage Indication per Feature |
-| --------------------- | ---------- | --------------------------------------------- | --------------------------------- |
-| **Darian Samsoedien** | F2         | Advanced shading & PBR pipeline               | 10%                               |
-|                       | F4         | Normal mapping                                | 10%                               |
-|                       | F6         | Smooth Bezier path                            | 10%                               |
-|                       | F7         | Hierarchical rover animation & wheel movement | 10%                               |
-|                       | FE1        | Constant speed Bezier traversal               | 10%                               |
-| **Jan Kuhta**         | F1         | Multiple viewpoints                           | 10%                               |
-|                       | F3         | Material controls                             | 10%                               |
-|                       | F5         | Skybox and environmental mapping              | 10%                               |
-|                       | FE2        | Shadows for multiple light sources            | 10%                               |
-|                       | FE3        | Procedurally generated infinite terrains      | 15%                               |
-|                       | FE4        | Changing lighting conditions                  | 5%                                |
+| Student Name          | Feature ID | Implemented Features                          | Percentage of work per Feature per author |
+|-----------------------|------------|-----------------------------------------------|-------------------------------------------|
+| **Darian Samsoedien** | F2         | Advanced shading & PBR pipeline               | 100%                                      |
+|                       | F4         | Normal mapping                                | 100%                                      |
+|                       | F6         | Smooth Bezier path                            | 100%                                      |
+|                       | F7         | Hierarchical rover animation & wheel movement | 100%                                      |
+|                       | FE1        | Constant speed Bezier traversal               | 100%                                      |
+| **Jan Kuhta**         | F1         | Multiple viewpoints                           | 100%                                      |
+|                       | F3         | Material textures and properties              | 100%                                      |
+|                       | F5         | Skybox and environmental mapping              | 100%                                      |
+|                       | FE2        | Shadows for multiple light sources            | 100%                                      |
+|                       | FE3        | Procedurally generated infinite terrain       | 100%                                      |
+|                       | FE4        | Changing lighting conditions                  | 100%                                      |
 
 ---
 
@@ -43,7 +43,7 @@ Dropdown: Viewpoint + select viewpoint option
 Hotkeys:
 
 - 1 (World view)
-- 2 (Object view - UFO) Movement: W, S, A, D, Space
+- 2 (Object view - UFO) Movement: W, S, A, D, R, F, Space
 - 3 (Object view - Rover) Movement: Left, Right, Up, Down
 
 This feature was implemented similarly to exercise 4.1, using the Camera class from camera.cpp. The World View
@@ -308,11 +308,7 @@ day and night. All skybox images were generated using Space 3D Skybox Generator 
 
 ## Demo Video
 
-**Video link:** [Add Google Drive link]
-
-> The demo video provides an overview of all implemented techniques and UI toggles.  
-> Duration: ≤ 5 minutes.  
-> Commentary explains each feature as it is shown.
+**Video link:** https://drive.google.com/drive/folders/1Vc-kiUfS1WAmjUVcxdv4JAH1VXCmNfbM?usp=sharing
 
 ---
 
