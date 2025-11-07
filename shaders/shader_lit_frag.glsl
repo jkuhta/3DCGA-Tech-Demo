@@ -16,8 +16,6 @@ layout(std140) uniform Material// Must match the GPUMaterial defined in src/mesh
 };
 
 uniform bool useNormalMap;
-uniform sampler2D normalMap;
-uniform sampler2D normalMap2;
 uniform float normalStrength;
 uniform bool normalFlipY;
 
@@ -26,6 +24,18 @@ uniform samplerCube skyboxNight;
 uniform mat4 skyboxRotation;
 uniform bool useEnvironmentalMapping;
 uniform float skyboxBlendFactor;// 0 = night, 1 = day
+
+#define NR_MATERIALS 2
+struct TerrainMaterial {
+    sampler2D mat_albedo;
+    sampler2D mat_normal;
+    sampler2D mat_specular;
+    sampler2D mat_roughness;
+    sampler2D mat_ao;
+};
+
+uniform TerrainMaterial terrainMaterials[NR_MATERIALS];
+uniform bool isTerrain;
 
 struct Light {
     vec3 position;
@@ -38,12 +48,11 @@ uniform mat4 lightMVP[NR_POINT_LIGHTS];
 
 uniform bool useShadows;
 uniform sampler2D texShadow[NR_POINT_LIGHTS];
-uniform float offset = 0.000005;
+uniform float offset = 0.000004;
 
 uniform vec3 viewPos;
 uniform bool useDiffuse;
 uniform sampler2D colorMap;
-uniform sampler2D colorMap2;
 uniform bool hasTexCoords;
 uniform bool useMaterial;
 uniform int  shadingMode;// 0=Default, 1=Lambert, 2=Phong, 3=Blinn
@@ -55,29 +64,76 @@ const float PI = 3.14159265359;
 vec3 computeAlbedo() {
     if (hasTexCoords && !useMaterial) {
 
-        vec2 tex1UV = fragTexCoord * 2.5;// apply different scale for tex1
-        vec2 tex2UV  = fragTexCoord;
+        if (isTerrain) {
+            vec2 tex1UV = fragTexCoord * 2.5;// apply different scale for tex1
+            vec2 tex2UV  = fragTexCoord;
 
-        float blendFactor = smoothstep(0, 5.0, vHeight);
+            float blendFactor = smoothstep(0, 5.0, vHeight);
 
-        vec4 tex1Color = texture(colorMap, tex1UV);
-        vec4 tex2Color  = texture(colorMap2, tex2UV);
+            vec4 tex1Color = texture(terrainMaterials[0].mat_albedo, tex1UV);
+            vec4 tex2Color  = texture(terrainMaterials[1].mat_albedo, tex2UV);
 
-        if (vHeight < 0.0)
-        return vec3(0.6, 0.6, 0.8);
+            if (vHeight < 0.0)
+            return vec3(0.6, 0.6, 0.8);// TODO - water
 
-        return mix(tex1Color.rgb, tex2Color.rgb, blendFactor);
+            return mix(tex1Color.rgb, tex2Color.rgb, blendFactor);
+        }
+        return kd;// TODO - if added textures for meshes
     }
     return kd;
 }
 
+vec3 computeSpecular() {
+    if (!isTerrain) return ks;
+
+    vec2 uv1 = fragTexCoord * 2.5;
+    vec2 uv2 = fragTexCoord;
+
+    float blendFactor = smoothstep(0.0, 5.0, vHeight);
+
+    vec3 spec1 = texture(terrainMaterials[0].mat_specular, uv1).rgb;
+    vec3 spec2 = texture(terrainMaterials[1].mat_specular, uv2).rgb;
+
+    return mix(spec1, spec2, blendFactor);
+}
+
+float computeRoughness() {
+    if (!isTerrain) return roughness;
+
+    vec2 uv1 = fragTexCoord * 2.5;
+    vec2 uv2 = fragTexCoord;
+
+    float blendFactor = smoothstep(0.0, 5.0, vHeight);
+
+    float r1 = texture(terrainMaterials[0].mat_roughness, uv1).r;
+    float r2 = texture(terrainMaterials[1].mat_roughness, uv2).r;
+
+    return clamp(mix(r1, r2, blendFactor), 0.04, 1.0);
+}
+
+
+float computeAo() {
+    if (!isTerrain) return 1.0;
+
+    vec2 uv1 = fragTexCoord * 2.5;
+    vec2 uv2 = fragTexCoord;
+
+    float blendFactor = smoothstep(0.0, 5.0, vHeight);
+
+    float r1 = texture(terrainMaterials[0].mat_ao, uv1).r;
+    float r2 = texture(terrainMaterials[1].mat_ao, uv2).r;
+
+    return clamp(mix(r1, r2, blendFactor), 0.0, 1.0);
+}
+
+
 vec3 mapNormal() {
 
-    vec2 normalUV1 = fragTexCoord * 5.0;
+    vec2 normalUV1 = fragTexCoord * 2.5;
     vec2 normalUV2 = fragTexCoord * 1;
 
-    vec3 n1 = texture(normalMap, normalUV1).rgb * 2.0 - 1.0;
-    vec3 n2 = texture(normalMap2, normalUV2).rgb * 2.0 - 1.0;
+    vec3 n1 = texture(terrainMaterials[0].mat_normal, normalUV1).rgb * 2.0 - 1.0;
+    vec3 n2 = texture(terrainMaterials[1].mat_normal, normalUV2).rgb * 2.0 - 1.0;
 
     float blendFactor = smoothstep(1.0, 5.0, vHeight);
 
@@ -169,7 +225,11 @@ void main() {
     if (useNormalMap)
     normal = mapNormal();
     vec3 viewDir = normalize(viewPos - fragPosition);
+
+
     vec3 albedo = computeAlbedo();
+    vec3 specular = computeSpecular();
+    float rough = computeRoughness();
 
     vec3 finalColor = vec3(0.0);
 
@@ -182,19 +242,19 @@ void main() {
         vec3 color = vec3(0.0);
 
         if (shadingMode == 0) { // Default (Lambert + BlinnPhong)
-            color = albedo * diff + ks * blinnSpec;
+            color = albedo * diff + specular * blinnSpec;
         } else if (shadingMode == 1) { // Albedo
             color = albedo;
         } else if (shadingMode == 2) { // Lambert
             color = albedo * diff;
         } else if (shadingMode == 3) { // Phong
             if (useDiffuse) color += albedo * diff;
-            color += ks * phongSpecular(normal, lightDir, viewDir, shininess);
+            color += specular * phongSpecular(normal, lightDir, viewDir, shininess);
         } else if (shadingMode == 4) { // Blinn-Phong
             if (useDiffuse) color += albedo * diff;
-            color += ks * blinnSpec;
+            color += specular * blinnSpec;
         } else if (shadingMode == 5) { // PBR (GGX)
-            float r = clamp(roughness, 0.04, 1.0);
+            float r = clamp(rough, 0.04, 1.0);
             float m = clamp(metallic, 0.0, 1.0);
 
             vec3 halfVec = normalize(viewDir + lightDir);
@@ -231,6 +291,8 @@ void main() {
     }
 
     if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * ks * 0.8;// TODO - should use proper reflection parameter instead of ks + add refraction
+
+    if (isTerrain) finalColor *= computeAo();
 
     if (hasTexCoords || useMaterial) { fragColor = vec4(clamp(finalColor, 0.0, 1.0), transparency); }
     else { fragColor = vec4(normal, 1); }

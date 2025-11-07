@@ -3,6 +3,8 @@
 #include <iostream>
 #include <random>
 
+#include "fmt/format.h"
+
 static void accumulateTangents(Mesh& mesh)
 {
     for (auto& v : mesh.vertices)
@@ -326,5 +328,51 @@ void Terrain::unloadTiles(int centerTileX, int centerTileZ)
         {
             ++it;
         }
+    }
+}
+
+TerrainMaterial::TerrainMaterial(const std::string& terrainName)
+    : m_albedo(fmt::format("{}resources/terrain/{}/{}_Albedo.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_normal(fmt::format("{}resources/terrain/{}/{}_Normal.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_specular(fmt::format("{}resources/terrain/{}/{}_Specular.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_roughness(fmt::format("{}resources/terrain/{}/{}_Roughness.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_ao(fmt::format("{}resources/terrain/{}/{}_AmbientOcclusion.jpg", RESOURCE_ROOT, terrainName, terrainName))
+{
+}
+
+void Terrain::addMaterial(const std::string& terrainName)
+{
+    m_materials.emplace_back(terrainName);
+}
+
+void Terrain::bindMaterial(const Shader& shader, int baseSlot) const
+{
+    int index = 0;
+    int slot  = baseSlot;
+    for (const auto& material : m_materials)
+    {
+        std::string base = fmt::format("terrainMaterials[{}].", index);
+
+        material.m_albedo.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_albedo"), slot);
+        slot++;
+
+        material.m_normal.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_normal"), slot);
+        slot++;
+
+        material.m_specular.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_specular"), slot);
+        slot++;
+
+        material.m_roughness.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_roughness"), slot);
+        slot++;
+
+        material.m_ao.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_ao"), slot);
+        slot++;
+
+        index++;
     }
 }

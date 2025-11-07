@@ -35,12 +35,6 @@ class Application
    public:
     Application()
         : m_window("Final Project", glm::ivec2(1024, 1024), OpenGLVersion::GL41),
-          m_terrainTexture(RESOURCE_ROOT
-                           "resources/terrain/Natural_Coarse_Sandstone_jyglhodhp_2k/"
-                           "Natural_Coarse_Sandstone_jyglhodhp_2k_Albedo.jpg"),
-          m_terrainTexture2(
-              RESOURCE_ROOT
-              "resources/terrain/Rugged_Natural_Stone_ljkfbjoqu_2k/Rugged_Natural_Stone_ljkfbjoqu_2k_Albedo.jpg"),
           m_worldCamera(&m_window, glm::vec3(-6.0f, 2.5f, 2.5f), -glm::vec3(-3.5f, 0.5f, 2.0f)),
           m_objectCamera(&m_window, glm::vec3(0.0f, 1.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f)),
           m_carCamera(&m_window, glm::vec3(0.0f, 1.2f, 4.0f), glm::vec3(0.0f, 0.0f, 0.0f)),
@@ -70,6 +64,9 @@ class Application
         m_ufoMeshes   = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/ufo/flying_Disk_flying.obj", true);
         m_baseMeshes  = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/environment/MarsBase.obj");
         m_roverMeshes = GPUMesh::loadMeshGPU(RESOURCE_ROOT "resources/rover/14014_Moon_Rover_V1_l1.obj", true);
+
+        m_terrain.addMaterial("Natural_Coarse_Sandstone_jyglhodhp_2k");
+        m_terrain.addMaterial("Rugged_Natural_Stone_ljkfbjoqu_2k");
 
         m_roverController.initialize(m_roverMeshes);
 
@@ -366,13 +363,11 @@ class Application
                 glm::mat4 mvpMatrix         = m_projectionMatrix * m_activeCamera->viewMatrix() * modelMatrix;
                 glm::mat3 normalModelMatrix = glm::inverseTranspose(glm::mat3(modelMatrix));
                 bindAndSetup(m_litShader, mvpMatrix, modelMatrix, normalModelMatrix);
+                glUniform1i(m_litShader.getUniformLocation("isTerrain"), GL_TRUE);
 
                 if (m_useTexture)
                 {
-                    m_terrainTexture.bind(GL_TEXTURE2);
-                    glUniform1i(m_litShader.getUniformLocation("colorMap"), 2);
-                    m_terrainTexture2.bind(GL_TEXTURE3);
-                    glUniform1i(m_litShader.getUniformLocation("colorMap2"), 3);
+                    m_terrain.bindMaterial(m_litShader, 4);
                     glUniform1i(m_litShader.getUniformLocation("hasTexCoords"), GL_TRUE);
                     glUniform1i(m_litShader.getUniformLocation("useMaterial"), GL_FALSE);
                 }
@@ -386,10 +381,6 @@ class Application
                 glUniform1i(m_litShader.getUniformLocation("hasTangents"), GL_TRUE);
                 if (m_useNormalMap)
                 {
-                    m_terrainNormal.bind(GL_TEXTURE4);
-                    glUniform1i(m_litShader.getUniformLocation("normalMap"), 4);
-                    m_terrainNormal2.bind(GL_TEXTURE5);
-                    glUniform1i(m_litShader.getUniformLocation("normalMap2"), 5);
                     glUniform1f(m_litShader.getUniformLocation("normalStrength"), m_normalStrength);
                     glUniform1i(m_litShader.getUniformLocation("normalFlipY"), m_normalFlipY);
                 }
@@ -662,6 +653,7 @@ class Application
         glUniformMatrix4fv(m_litShader.getUniformLocation("skyboxRotation"), 1, GL_FALSE,
                            glm::value_ptr(skyboxRotation));
         glUniform1f(m_litShader.getUniformLocation("skyboxBlendFactor"), t);
+        glUniform1i(m_litShader.getUniformLocation("isTerrain"), GL_FALSE);
 
         for (int lightIndex = 0; lightIndex < 2; lightIndex++)
         {
@@ -674,9 +666,9 @@ class Application
             glUniformMatrix4fv(sh.getUniformLocation("lightMVP[" + std::to_string(lightIndex) + "]"), 1, GL_FALSE,
                                glm::value_ptr(lightMVP));
 
-            glActiveTexture(GL_TEXTURE0 + lightIndex + 6);
+            glActiveTexture(GL_TEXTURE0 + lightIndex + 2);
             glBindTexture(GL_TEXTURE_2D, m_shadowTextures[lightIndex]);
-            glUniform1i(sh.getUniformLocation("texShadow[" + std::to_string(lightIndex) + "]"), lightIndex + 6);
+            glUniform1i(sh.getUniformLocation("texShadow[" + std::to_string(lightIndex) + "]"), lightIndex + 2);
         }
         // Other uniforms
         glUniform1i(sh.getUniformLocation("shadingMode"), m_shadingMode);
@@ -737,8 +729,6 @@ class Application
     std::vector<GPUMesh> m_baseMeshes;
     std::vector<GPUMesh> m_roverMeshes;
 
-    Texture   m_terrainTexture;
-    Texture   m_terrainTexture2;
     bool      m_useMaterial{true};
     glm::vec3 m_meshPosition{0.0f, 1.5f, 0.0f};
     glm::vec3 m_meshRotation{0.0f, 0.0f, 0.0f};
@@ -778,12 +768,6 @@ class Application
     Terrain           m_terrain;
     bool              m_useProceduralTerrain = true;
 
-    Texture m_terrainNormal{RESOURCE_ROOT
-                            "resources/terrain/Natural_Coarse_Sandstone_jyglhodhp_2k/"
-                            "Natural_Coarse_Sandstone_jyglhodhp_2k_Normal.jpg"};
-    Texture m_terrainNormal2{
-        RESOURCE_ROOT
-        "resources/terrain/Rugged_Natural_Stone_ljkfbjoqu_2k/Rugged_Natural_Stone_ljkfbjoqu_2k_Normal.jpg"};
     bool  m_useNormalMap   = true;
     float m_normalStrength = 1.0f;
     int   m_normalFlipY    = 0;
