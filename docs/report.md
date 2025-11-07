@@ -61,7 +61,7 @@ and a more advanced GGX based PBR model. The shading modes can be switched using
 For the PBR functionality we took inspiration from LearnOpenGL: using `D_GGX` to get the normal distributed term,
 `G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. We used the kd/ks values to approximate metallic, which is sent through the shared material uniforms to be used in the shader.
 
-![Lambert shading focus](images/lamber-shading.png)  
+![Lambert shading focus](images/lambert-shading.png)  
 **Lambert shading**
 
 ![PBR shading with reflections](images/pbr-shading.png)  
@@ -165,12 +165,12 @@ transform inside `m_partMatrices`, and `updateMatrices()` first applies the full
 
 `updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. The rover can be moved around with the arrow keys. There is a toggle down for the hierarchichal transformations to see the difference in moving the rover when turned off vs turned on. This toggle can be found in **Hierarchical Transformation** section. The per part matrices are passed into `Application::drawPartLit`, to make every wheel spin, while remaining attached to the main body.
 
-![Rover before steering input](images/rover-before-turning.png)  
-**Rover before moving**
+![Rover hierarchy disabled](images/rover-hierarchical-off.png)  
+**Hierarchical transforms toggled off, the wheels no longer move.**
 
-![Rover after steering input](images/rover-after-turning.png)  
-**Rover after moving**
-Note: This feature can be best seen in the video.
+![Rover hierarchy enabled](images/rover-hierarchical-on.png)  
+**Hierarchical transforms toggled on, the wheels move when the rover is moving.**
+Note: This feature can be best seen in the video. After turning on the feature hierarchical transformations you can see the wheels moving whenever the rover moves.
 
 ### FE1. Move at constant speed along a Bezier curve
 
