@@ -122,15 +122,14 @@ https://iquilezles.org/articles/fbm/
 
 ### FE. Move at constant speed along a Bezier curve
 
-Uniform motion along a curved path looked wrong when some segments were denser than others, so I reparameterized the
-path by arc length. `SmoothPath::rebuildLUT()` now stores `(t, s)` samples per segment using five-point Gaussian
-quadrature for accurate cumulative lengths, and `SmoothPath::sample()` inverts that table with a few Newton iterations
-to recover the Bezier parameter for a requested distance [4]. The controller keeps both representations in sync: when
-**Constant speed** is checked, `m_ufoS` advances in meters per second; otherwise we simply step along the Bezier parameter.
+Added a toggle for the UFO to move at constant speed along the bezier curve, without this feature the speed fluctuates along the curve.
+Before uniform motion along a curved path looked wrong when some segments were denser than others, so I reparameterized the
+path by arc length. `SmoothPath::rebuildLUT()` now stores `(t, s)` samples for each segment so we know the distance that
+is travelled on a segment, and `SmoothPath::sample()` follows that to find the matching Bezier parameter for a specific
+distance[4]. The controller ensures that both representations match: when **Constant speed** is checked,
+`m_ufoS` advances in meters per second, otherwise we simply step along the Bezier parameter.
 
-The UI shows **Arc length s**, **Bezier param**, and **Instant speed** readouts, making it easy to verify that the
-constant-speed mode removes the oscillations. Use **Path speed** to slow the UFO down and observe how even sharp turns
-feel consistent, then toggle constant speed off to see the original acceleration spikes.
+The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amont to 3 segments.
 
 TODO: Screenshot 1 - Graph overlay showing constant vs non-constant speed along the path.
 TODO: Screenshot 2 - Smooth Path UI with the Constant speed checkbox highlighted.
