@@ -32,7 +32,7 @@ DISABLE_WARNINGS_POP()
 
 class Application
 {
-   public:
+public:
     Application()
         : m_window("Final Project", glm::ivec2(1024, 1024), OpenGLVersion::GL41),
           m_worldCamera(&m_window, glm::vec3(-6.0f, 2.5f, 2.5f), -glm::vec3(-3.5f, 0.5f, 2.0f)),
@@ -99,7 +99,7 @@ class Application
 
             ShaderBuilder litBuilder;
             litBuilder.addStage(GL_VERTEX_SHADER, RESOURCE_ROOT "shaders/shader_vert.glsl");
-            litBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/shader_lit_frag.glsl");
+            litBuilder.addStage(GL_FRAGMENT_SHADER, RESOURCE_ROOT "shaders/main_frag.glsl");
             m_litShader = litBuilder.build();
 
             ShaderBuilder skyboxBuilder;
@@ -194,38 +194,8 @@ class Application
                 glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);  // * this renders the triangles as wireframe
             }
 
-            // --- Day / Night Cycle (change lights positions) ---
-            {
-                if (m_animateDayCycle)
-                    m_daytime += m_daytimeSpeed;
-                if (m_daytime > 1.0f)
-                    m_daytime -= 1.0f;
-
-                // Sun 1
-                float phi0 = m_daytime * 2.0f * glm::pi<float>();
-                float x0   = m_lights[0].distanceFromOrigin * std::cos(phi0);
-                float z0   = m_lights[0].distanceFromOrigin * std::sin(phi0);
-                float y0   = m_lights[0].distanceFromOrigin * std::sin(phi0 * 0.5f);
-                m_lights[0].position =
-                    glm::vec3(x0 + m_activeCamera->cameraPos().x, y0, z0 + m_activeCamera->cameraPos().z);
-
-                // Sun 2 (slight offset)
-                float phi1 = m_daytime * 2.0f * glm::pi<float>() + glm::radians(30.0f);
-                float x1   = m_lights[1].distanceFromOrigin * std::cos(phi1);
-                float z1   = m_lights[1].distanceFromOrigin * std::sin(phi1);
-                float y1   = m_lights[1].distanceFromOrigin * std::sin(phi1 * 0.5f);
-                m_lights[1].position =
-                    glm::vec3(x1 + m_activeCamera->cameraPos().x, y1, z1 + m_activeCamera->cameraPos().z);
-            }
-
-            // --- Calculate lightSpace matrices
-            for (int lightIndex = 0; lightIndex < 2; ++lightIndex)
-            {
-                glm::mat4 lightProjection = glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 100.0f);
-                glm::mat4 lightView =
-                    glm::lookAt(m_lights[lightIndex].position, m_activeCamera->cameraPos(), glm::vec3(0, 1, 0));
-                m_lightSpaceMatrices[lightIndex] = lightProjection * lightView;
-            }
+            // --- Update light positions ---
+            updateLights();
 
             // --- Perform shadow passes for each light ---
             glCullFace(GL_FRONT);
@@ -712,6 +682,42 @@ class Application
         glUniformMatrix4fv(m_shadowShader.getUniformLocation("mvpMatrix"), 1, GL_FALSE, glm::value_ptr(lightMVP));
         glBindVertexArray(m_roverMeshes[meshIdx].getVAO());
         m_roverMeshes[meshIdx].draw(m_shadowShader, false);
+    }
+
+    void updateLights()
+    {
+        // --- Day / Night Cycle (change lights positions) ---
+        {
+            if (m_animateDayCycle)
+                m_daytime += m_daytimeSpeed;
+            if (m_daytime > 1.0f)
+                m_daytime -= 1.0f;
+
+            // Sun 1
+            float phi0 = m_daytime * 2.0f * glm::pi<float>();
+            float x0   = m_lights[0].distanceFromOrigin * std::cos(phi0);
+            float z0   = m_lights[0].distanceFromOrigin * std::sin(phi0);
+            float y0   = m_lights[0].distanceFromOrigin * std::sin(phi0 * 0.5f);
+            m_lights[0].position =
+                glm::vec3(x0 + m_activeCamera->cameraPos().x, y0, z0 + m_activeCamera->cameraPos().z);
+
+            // Sun 2 (slight offset)
+            float phi1 = m_daytime * 2.0f * glm::pi<float>() + glm::radians(30.0f);
+            float x1   = m_lights[1].distanceFromOrigin * std::cos(phi1);
+            float z1   = m_lights[1].distanceFromOrigin * std::sin(phi1);
+            float y1   = m_lights[1].distanceFromOrigin * std::sin(phi1 * 0.5f);
+            m_lights[1].position =
+                glm::vec3(x1 + m_activeCamera->cameraPos().x, y1, z1 + m_activeCamera->cameraPos().z);
+        }
+
+        // --- Calculate lightSpace matrices
+        for (int lightIndex = 0; lightIndex < 2; ++lightIndex)
+        {
+            glm::mat4 lightProjection = glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 100.0f);
+            glm::mat4 lightView =
+                glm::lookAt(m_lights[lightIndex].position, m_activeCamera->cameraPos(), glm::vec3(0, 1, 0));
+            m_lightSpaceMatrices[lightIndex] = lightProjection * lightView;
+        }
     }
 
    private:

@@ -1,87 +1,87 @@
 newmtl Material.004
-Ns 250
-Ka 0.8 0.7 0.7
-Kd 0.8 0.7 0.7
-Ks 0.04 0.04 0.04
+Ns 80
+Ka 0.7 0.65 0.65
+Kd 0.75 0.7 0.7
+Ks 0.05 0.05 0.05
 Ke 0 0 0
 Ni 1.45
 d 1
 illum 2
 
 newmtl White_Hull
-Ns 250
+Ns 150
 Ka 0.95 0.95 0.9
-Kd 0.9 0.9 0.85
-Ks 0.2 0.2 0.2
+Kd 1.0 1.0 0.95
+Ks 0.06 0.06 0.06
 Ke 0 0 0
 Ni 1.45
 d 1
 illum 2
 
 newmtl black
-Ns 150
-Ka 0.05 0.05 0.05
+Ns 30
+Ka 0.03 0.03 0.03
 Kd 0.1 0.1 0.1
-Ks 0.6 0.6 0.6
+Ks 0.02 0.02 0.02
 Ke 0 0 0
 Ni 1.45
 d 1
-illum 3
+illum 2
 
 newmtl gem
-Ns 500
+Ns 800
 Ka 0.6 0.8 0.85
-Kd 0.4 0.6 0.7
-Ks 1.0 1.0 1.0
+Kd 0.3 0.5 0.6
+Ks 0.9 0.9 0.9
 Ke 0 0 0
 Ni 1.55
 d 0.2
-illum 3
+illum 4
 
 newmtl glass
-Ns 600
+Ns 1000
 Ka 0.5 0.6 0.7
-Kd 0.4 0.5 0.6
+Kd 0.05 0.05 0.05
 Ks 1.0 1.0 1.0
 Ni 1.52
-d 0.2
-illum 3
+d 0.1
+illum 4
 
 newmtl hull
-Ns 200
-Ka 0.75 0.75 0.7
-Kd 0.7 0.7 0.65
-Ks 0.15 0.15 0.15
+Ns 100
+Ka 0.7 0.7 0.65
+Kd 0.8 0.8 0.75
+Ks 0.08 0.08 0.08
 Ke 0 0 0
 Ni 1.45
 d 1
 illum 2
 
 newmtl hull2
-Ns 200
+Ns 150
 Ka 0.8 0.75 0.7
-Kd 0.75 0.7 0.65
-Ks 0.15 0.15 0.15
+Kd 0.85 0.8 0.75
+Ks 0.1 0.1 0.1
 Ke 0 0 0
 Ni 1.45
 d 1
 illum 2
 
 newmtl red
-Ns 300
-Ka 0.6 0.2 0.15
+Ns 200
+Ka 0.5 0.15 0.1
 Kd 0.8 0.25 0.2
-Ks 0.4 0.3 0.3
+Ks 0.3 0.2 0.2
 Ke 0 0 0
 Ni 1.45
 d 1
 illum 3
 
 newmtl silver
-Ns 400
-Ka 0.8 0.8 0.8
-Kd 0.7 0.7 0.7
-Ks 0.9 0.9 0.9
+Ns 1000
+Ka 0.9 0.9 0.9
+Kd 0.02 0.02 0.02
+Ks 1.0 1.0 1.0
 Ni 1.45
 d 1
 illum 3

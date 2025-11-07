@@ -256,6 +256,7 @@ void main() {
             if (useDiffuse) color += albedo * diff;
             color += specular * blinnSpec;
         } else if (shadingMode == 5) { // PBR (GGX)
+
             float r = clamp(rough, 0.04, 1.0);
             float m = clamp(metallic, 0.0, 1.0);
 
@@ -277,7 +278,11 @@ void main() {
             vec3 Lo = (kD * albedo / PI + spec)  * NdotL;
 
             vec3 ambient = albedo * 0.15;
-            color = ambient + Lo;// TODO - something not good, pbr is too dark
+
+            if (!isTerrain)// do not use pbr for terrain
+            color = ambient + Lo;
+            else color = albedo * diff + specular * blinnSpec;
+
         } else {
             color = normal;
         }
@@ -292,7 +297,7 @@ void main() {
         finalColor += color * 0.5;
     }
 
-    if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * ks * envStrength;
+    if (useEnvironmentalMapping) finalColor += reflection(normal, -viewDir) * metallic * envStrength;
 
     if (isTerrain && hasTexCoords) finalColor *= computeAo();
 
