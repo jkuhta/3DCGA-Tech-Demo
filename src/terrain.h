@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include "mesh.h"
+#include "texture.h"
 
 class TerrainParameters
 {
@@ -13,6 +14,18 @@ class TerrainParameters
     int   renderDistance       = 3;
     float textureScale         = 25.0f;
     bool  useProceduralTerrain = true;
+    bool  useInfiniteTerrain   = true;
+};
+
+class TerrainMaterial
+{
+   public:
+    TerrainMaterial(const std::string& terrainName);
+    Texture m_albedo;
+    Texture m_normal;
+    Texture m_specular;
+    Texture m_roughness;
+    Texture m_ao;
 };
 
 class Terrain
@@ -28,13 +41,18 @@ class Terrain
     static float getTerrainHeight(float x, float z, bool useProceduralTerrain);
     const std::map<std::pair<int, int>, std::unique_ptr<GPUMesh>>& getTiles() const { return m_tiles; }
 
+    void addMaterial(const std::string& terrainName);
+    void bindMaterial(const Shader& shader, int baseSlot = 0) const;
+
    private:
-    int   m_subdivisions;
-    float m_tileSize;
-    int   m_renderDistance;
-    float m_textureScale;
-    bool  m_generated = false;
-    bool  m_useProceduralTerrain;
+    int                          m_subdivisions;
+    float                        m_tileSize;
+    int                          m_renderDistance;
+    float                        m_textureScale;
+    bool                         m_generated = false;
+    bool                         m_useProceduralTerrain;
+    bool                         m_useInfiniteTerrain;
+    std::vector<TerrainMaterial> m_materials;
 
     std::map<std::pair<int, int>, std::unique_ptr<GPUMesh>> m_tiles;
     int                                                     m_lastCameraTileX = -1;

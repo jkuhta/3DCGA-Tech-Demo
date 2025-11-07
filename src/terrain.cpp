@@ -3,6 +3,8 @@
 #include <iostream>
 #include <random>
 
+#include "fmt/format.h"
+
 static void accumulateTangents(Mesh& mesh)
 {
     for (auto& v : mesh.vertices)
@@ -49,7 +51,8 @@ Terrain::Terrain(TerrainParameters params)
       m_tileSize(params.tileSize),
       m_renderDistance(params.renderDistance),
       m_textureScale(params.textureScale),
-      m_useProceduralTerrain(params.useProceduralTerrain)
+      m_useProceduralTerrain(params.useProceduralTerrain),
+      m_useInfiniteTerrain(params.useInfiniteTerrain)
 
 {
 }
@@ -60,11 +63,24 @@ void Terrain::update(const glm::vec3& cameraPos)
     int cameraTileX = int(floor(cameraPos.x / m_tileSize));
     int cameraTileZ = int(floor(cameraPos.z / m_tileSize));
 
-    // load/unload tiles if the camera moved to another tile (or Regenerate Terrain pressed)
+    // If infinite terrain is disabled, only generate once
+    if (!m_useInfiniteTerrain)
+    {
+        if (!m_generated)
+        {
+            m_renderDistance = 1;
+            loadTiles(cameraTileX, cameraTileZ);
+            m_generated = true;
+        }
+        return;
+    }
+
+    // Infinite terrain mode: dynamically load/unload as camera moves
     if (!m_generated || m_tiles.empty() || cameraTileX != m_lastCameraTileX || cameraTileZ != m_lastCameraTileZ)
     {
         loadTiles(cameraTileX, cameraTileZ);
         unloadTiles(cameraTileX, cameraTileZ);
+
         m_lastCameraTileX = cameraTileX;
         m_lastCameraTileZ = cameraTileZ;
         m_generated       = true;
@@ -86,6 +102,7 @@ void Terrain::setParameters(TerrainParameters params)
     m_renderDistance       = params.renderDistance;
     m_textureScale         = params.textureScale;
     m_useProceduralTerrain = params.useProceduralTerrain;
+    m_useInfiniteTerrain   = params.useInfiniteTerrain;
     m_generated            = false;
     m_tiles.clear();
 }
@@ -326,5 +343,51 @@ void Terrain::unloadTiles(int centerTileX, int centerTileZ)
         {
             ++it;
         }
+    }
+}
+
+TerrainMaterial::TerrainMaterial(const std::string& terrainName)
+    : m_albedo(fmt::format("{}resources/terrain/{}/{}_Albedo.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_normal(fmt::format("{}resources/terrain/{}/{}_Normal.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_specular(fmt::format("{}resources/terrain/{}/{}_Specular.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_roughness(fmt::format("{}resources/terrain/{}/{}_Roughness.jpg", RESOURCE_ROOT, terrainName, terrainName)),
+      m_ao(fmt::format("{}resources/terrain/{}/{}_AmbientOcclusion.jpg", RESOURCE_ROOT, terrainName, terrainName))
+{
+}
+
+void Terrain::addMaterial(const std::string& terrainName)
+{
+    m_materials.emplace_back(terrainName);
+}
+
+void Terrain::bindMaterial(const Shader& shader, int baseSlot) const
+{
+    int index = 0;
+    int slot  = baseSlot;
+    for (const auto& material : m_materials)
+    {
+        std::string base = fmt::format("terrainMaterials[{}].", index);
+
+        material.m_albedo.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_albedo"), slot);
+        slot++;
+
+        material.m_normal.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_normal"), slot);
+        slot++;
+
+        material.m_specular.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_specular"), slot);
+        slot++;
+
+        material.m_roughness.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_roughness"), slot);
+        slot++;
+
+        material.m_ao.bind(GL_TEXTURE0 + slot);
+        glUniform1i(shader.getUniformLocation(base + "mat_ao"), slot);
+        slot++;
+
+        index++;
     }
 }
