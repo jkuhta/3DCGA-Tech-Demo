@@ -7,7 +7,7 @@
 
 ---
 
-(for the percents I just did an estimate for now idk tbh)
+(for the percents we just did an estimate for now idk tbh)
 
 ## Group Members and Work Division
 
@@ -47,11 +47,11 @@ active camera. Active camera is then used to calculate the view matrix which is 
 
 ### F2. Advanced Shading
 
-I extended `shaders/shader_lit_frag.glsl` to switch between Lambert, Phong, Blinn-Phong, Albedo,
+We extended `shaders/shader_lit_frag.glsl` to switch between Lambert, Phong, Blinn-Phong, Albedo,
 and a more advanced GGX based PBR model. The shading modes can be switched using the GUI or the hotkeys 4-7.
 
-For the PBR functionality I took inspiration from LearnOpenGL: using `D_GGX` to get the normal distributed term,
-`G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. I used the kd/ks values to approximate metallic, which is sent through the shared material uniforms to be used in the shader.
+For the PBR functionality we took inspiration from LearnOpenGL: using `D_GGX` to get the normal distributed term,
+`G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. We used the kd/ks values to approximate metallic, which is sent through the shared material uniforms to be used in the shader.
 
 ![Lambert shading focus](images/lamber-shading.png)  
 **Lambert shading**
@@ -99,7 +99,7 @@ waypoints we place, higher values produce a rounder loop, lower values make the 
 
 Toggle the **Draw path** box to render the path via `m_unlitShader`, to have a nice visual for the curve.
 When enabling **UFO follows path**, live controls for **Path speed**, **Bezier
-segments**, are accessable so the loop can be reshaped while the UFO keeps flying. I used Catmull-Rom points and converted them to beziers because it made it easier to see the rounded curves during debugging
+segments**, are accessable so the loop can be reshaped while the UFO keeps flying. We used Catmull-Rom points and converted them to beziers because it made it easier to see the rounded curves during debugging
 
 ![Smooth path with 3 segments](images/bezier-curve-3-segments.png)  
 **Bezier curve with 3 segments**
@@ -112,7 +112,7 @@ segments**, are accessable so the loop can be reshaped while the UFO keeps flyin
 The rover model from Free3D [6] is split into many sub meshes, so `RoverController::initialize()` scans their names and
 boxes to figure out which part belongs to what like the main body, wheels, tires, and the antenna. Every sub mesh first gets its own
 transform inside `m_partMatrices`, and `updateMatrices()` first applies the full rover transform (`Mrover`). Then
-`aboutPivot()` gets used to rotate each wheel around its own center. For this feature, I took inspiration from the transformation and model tutorials from OpenGL [7][8], and implemented it in our code.
+`aboutPivot()` gets used to rotate each wheel around its own center. For this feature, we took inspiration from the transformation and model tutorials from OpenGL [7][8], and implemented it in our code.
 
 `updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. Then the rover can be used to move it with the arrow keys. The per part matrices are passed
 straight into `Application::drawPartLit`, to make every wheel spins, while remaining attached to the main body.
@@ -137,13 +137,13 @@ https://iquilezles.org/articles/fbm/
 ### FE. Move at constant speed along a Bezier curve
 
 Added a toggle for the UFO to move at constant speed along the bezier curve, without this feature the speed fluctuates along the curve.
-Before uniform motion along a curved path looked wrong when some segments were denser than others, so I reparameterized the
+Before uniform motion along a curved path looked wrong when some segments were denser than others, so we reparameterized the
 path by arc length. `SmoothPath::rebuildLUT()` now stores `(t, s)` samples for each segment so we know the distance that
 is travelled on a segment, and `SmoothPath::sample()` follows that to find the matching Bezier parameter for a specific
 distance[4]. The controller ensures that both representations match: when **Constant speed** is checked,
 `m_ufoS` advances in meters per second, otherwise we simply step along the Bezier parameter.
 
-The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amont to 3 segments. I also considered easing the acceleration spikes, but arc-length reparameterization ensures uniform travel even if the path control points change, so this solution is used.
+The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amont to 3 segments. We also considered easing the acceleration spikes, but arc-length reparameterization ensures uniform travel even if the path control points change, so this solution is used.
 
 ![Before constant speed toggle](images/bezier-curve-constans-speed-before.png)  
 **UFO following the path without constant speed, you can see the speed fluctuating**
