@@ -1,12 +1,11 @@
 ---
 geometry: "top=2cm, bottom=2cm, left=1.5cm, right=1.5cm"
 pdf-engine: xelatex
-
 ---
 
 # 3DCGA - Tech Demo (Group 17)
 
-**Authors:** Darian Samsoedien, Jan Kuhta  
+**Authors:** Darian Samsoedien (5571685), Jan Kuhta (6539653)  
 **Course:** CS4515 - 3D Computer Graphics and Animation  
 **Title:** 3D Tech Demo  
 **Date:** 05.11.2025
@@ -16,7 +15,7 @@ pdf-engine: xelatex
 ## Group Members and Work Division
 
 | Student Name          | Feature ID | Implemented Features                          | Percentage of work per Feature per author |
-|-----------------------|------------|-----------------------------------------------|-------------------------------------------|
+| --------------------- | ---------- | --------------------------------------------- | ----------------------------------------- |
 | **Darian Samsoedien** | F2         | Advanced shading & PBR pipeline               | 100%                                      |
 |                       | F4         | Normal mapping                                | 100%                                      |
 |                       | F6         | Smooth Bezier path                            | 100%                                      |
@@ -92,9 +91,9 @@ constructor. For the main meshes, the material properties we used were **Kd**, *
 **Transparency**. **Metallic** and **Roughness** were calculated from **Kd** and **Ks**.
 
 For the terrain, we used material textures. There are two different terrain materials: Sandstone [9] and Stone [10].
-For each material, we used the following texture maps: **Albedo**, **Normal**, **Roughness**, **Specular**, and *
-*Ambient
-Occlusion**. The maps are parsed as Texture objects, and we bind them to the shader in the `Terrain::bindMaterial()`
+For each material, we used the following texture maps: **Albedo**, **Normal**, **Roughness**, **Specular**, and \*
+\*Ambient
+Occlusion\*\*. The maps are parsed as Texture objects, and we bind them to the shader in the `Terrain::bindMaterial()`
 function as struct TerrainMaterial. In the shader, we use `fragTexCoord` to sample the texture maps. We sample both
 materials
 and linearly interpolate between them based on the height of the terrain (between heights 1.0 and 5.0 for Sandstone and
@@ -231,8 +230,8 @@ distance [4]. The controller ensures that both representations match: when **Con
 The UI exposes the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which let us see the
 difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and
 observe the different segments. You can toggle constant speed off to see the difference. The difference is very apparent
-when adjusting the Bezier curve segment amount to 3 segments. These toggles can all be found in the GUI under the *
-*Smooth Path (Ufo)** part. We also considered easing the acceleration spikes, but arc-length reparameterization ensures
+when adjusting the Bezier curve segment amount to 3 segments. These toggles can all be found in the GUI under the \*
+\*Smooth Path (Ufo)\*\* part. We also considered easing the acceleration spikes, but arc-length reparameterization ensures
 uniform travel even if the path control points change, so this solution is used.
 
 ![Before constant speed toggle](images/bezier-curve-constans-speed-before.png){ width=60% .center }  
@@ -345,7 +344,6 @@ between day and night. All skybox images were generated using Space 3D Skybox Ge
 
 ![Light sources](images/light-sources.png){ width=60% .center }  
 **Light sources**
-
 
 ---
 
