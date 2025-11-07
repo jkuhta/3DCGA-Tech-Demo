@@ -99,15 +99,13 @@ TODO: Screenshot 2 - Smooth Path UI with path speed, segment count, and draw tog
 
 ### F7. Hierarchical transformations
 
-The rover is loaded as a collection of sub-meshes, so `RoverController::initialize()` inspects mesh names and bounds to
-auto-detect the body, wheel hubs, tires, and antenna. Each part gets its own model matrix inside `m_partMatrices`, and
-`updateMatrices()` applies the parent transform first (`Mrover`), then spins wheels around their local pivot with
-`aboutPivot()`. This gives us true hierarchical animation entirely in code without relying on imported armatures.
+The rover model from Free3D [6] is split into many sub meshes, so `RoverController::initialize()` scans their names and
+boxes to figure out which part belongs to what like the main body, wheels, tires, and the antenna. Every sub mesh first gets its own
+transform inside `m_partMatrices`, and `updateMatrices()` first applies the full rover transform (`Mrover`). Then
+`aboutPivot()` gets used to rotate each wheel around its own center. For this feature, I took inspiration from the transformation and model tutorials from OpenGL [7][8], and implemented it in our code.
 
-`updateControls()` listens to the arrow keys: Left/Right yaw the chassis, Up accelerates forward, Down brakes/reverses.
-I grab the terrain height a bit ahead of the rover so the chassis smoothly follows the dunes, and ImGui exposes a **Wheel
-speed** slider for quick tuning. All of those matrices feed directly into `Application::drawPartLit`, so every wheel and
-tire animates independently while staying parented to the body.
+`updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. Then the rover can be used to move it with the arrow keys. The per part matrices are passed
+straight into `Application::drawPartLit`, to make every wheel spins, while remaining attached to the main
 
 TODO: Screenshot 1 - Rover mid-turn showing independent wheel rotations.
 TODO: Screenshot 2 - Diagram of the part hierarchy or the rover UI block.
@@ -127,7 +125,7 @@ https://iquilezles.org/articles/fbm/
 Uniform motion along a curved path looked wrong when some segments were denser than others, so I reparameterized the
 path by arc length. `SmoothPath::rebuildLUT()` now stores `(t, s)` samples per segment using five-point Gaussian
 quadrature for accurate cumulative lengths, and `SmoothPath::sample()` inverts that table with a few Newton iterations
-to recover the Bezier parameter for a requested distance [9]. The controller keeps both representations in sync: when
+to recover the Bezier parameter for a requested distance [4]. The controller keeps both representations in sync: when
 **Constant speed** is checked, `m_ufoS` advances in meters per second; otherwise we simply step along the Bezier parameter.
 
 The UI shows **Arc length s**, **Bezier param**, and **Instant speed** readouts, making it easy to verify that the
@@ -179,3 +177,12 @@ Pomax (2023). Arc length parameterization. Available at: https://pomax.github.io
 
 [5] **Catmull-Rom to Bezier Conversion**  
 Pomax (2023). Catmull-Rom splines. Available at: https://pomax.github.io/bezierinfo/#catmullconv
+
+[6] **Moon Rover V1 Model**  
+Free3D. (n.d.). Moon Rover V1. Available at: https://free3d.com/3d-model/moon-rover-v1--833874.html
+
+[7] **LearnOpenGL - Transformations**  
+de Vries, J. (n.d.). Transformations. Available at: https://learnopengl.com/Getting-started/Transformations
+
+[8] **LearnOpenGL - Model Loading**  
+de Vries, J. (n.d.). Model Loading. Available at: https://learnopengl.com/Model-Loading/Model
