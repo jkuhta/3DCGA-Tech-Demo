@@ -53,8 +53,11 @@ and a more advanced GGX based PBR model. The shading modes can be switched using
 For the PBR functionality I took inspiration from LearnOpenGL: using `D_GGX` to get the normal distributed term,
 `G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. I used the kd/ks values to approximate metallic, which is sent through the shared material uniforms to be used in the shader.
 
-TODO: Screenshot 1 - Side-by-side comparison of Blinn-Phong vs PBR on the rover hull.
-TODO: Screenshot 2 - Shading UI showing the mode combo and toggles.
+![Lambert shading focus](docs/images/lamber-shading.png)  
+**Lambert shading**
+
+![PBR shading with reflections](docs/images/pbr-shading.png)  
+**GGX/PBR shading**
 
 # F3. Material controls
 
@@ -72,8 +75,11 @@ This approach takes inspiration from the method described in LearnOpenGL's norma
 
 The **Use Normal Map** can be used to switch between normal map modes.
 
-TODO: Screenshot 1 - Terrain close-up with normal mapping on vs off.
-TODO: Screenshot 2 - UI showing the Normal Strength slider and Flip Normal Y checkbox.
+![Normal mapping disabled](docs/images/normal-mapping-off.png)  
+**Terrain without Normal Map**
+
+![Normal mapping enabled](docs/images/normal-mapping-on.png)  
+**Terrain with Normal Map**
 
 ### F5. Environmental mapping
 
@@ -94,8 +100,11 @@ Toggle the **Draw path** box to render the path via `m_unlitShader`, to have a n
 When enabling **UFO follows path**, live controls for **Path speed**, **Bezier
 segments**, are accessable so the loop can be reshaped while the UFO keeps flying.
 
-TODO: Screenshot 1 - Path visualization enabled while the UFO follows it.
-TODO: Screenshot 2 - Smooth Path UI with path speed, segment count, and draw toggle visible.
+![Smooth path with 3 segments](docs/images/bezier-curve-3-segments.png)  
+**Bezier curve with 3 segments**
+
+![Smooth path with 8 segments](docs/images/bezier-curve-8-segments.png)  
+**Bezier curve with 8 segments**
 
 ### F7. Hierarchical transformations
 
@@ -107,8 +116,12 @@ transform inside `m_partMatrices`, and `updateMatrices()` first applies the full
 `updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. Then the rover can be used to move it with the arrow keys. The per part matrices are passed
 straight into `Application::drawPartLit`, to make every wheel spins, while remaining attached to the main
 
-TODO: Screenshot 1 - Rover mid-turn showing independent wheel rotations.
-TODO: Screenshot 2 - Diagram of the part hierarchy or the rover UI block.
+![Rover before steering input](docs/images/rover-before-turning.png)  
+**Rover before moving**
+
+![Rover after steering input](docs/images/rover-after-turning.png)  
+**Rover after moving**
+Note: This feature can be best seen in the video.
 
 ### FX. Procedural generated terrain
 
@@ -131,8 +144,11 @@ distance[4]. The controller ensures that both representations match: when **Cons
 
 The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amont to 3 segments.
 
-TODO: Screenshot 1 - Graph overlay showing constant vs non-constant speed along the path.
-TODO: Screenshot 2 - Smooth Path UI with the Constant speed checkbox highlighted.
+![Before constant speed toggle](docs/images/bezier-curve-constans-speed-before.png)  
+**UFO following the path without constant speed, you can see the speed fluctuating**
+
+![After constant speed toggle](docs/images/bezier-curve-constant-speed-after.png)  
+**UFO following the path with constant speed, the speed is not fluctuating**
 
 ### F. Day Night cycle
 
