@@ -1,3 +1,9 @@
+---
+geometry: "top=2cm, bottom=2cm, left=1.5cm, right=1.5cm"
+pdf-engine: xelatex
+
+---
+
 # 3DCGA - Tech Demo (Group 17)
 
 **Authors:** Darian Samsoedien, Jan Kuhta  
@@ -53,13 +59,13 @@ recalculated with object data to always maintain the fixed position behind and a
 Switching between cameras works via the UI dropdown, and the setUserInteraction() is called accordingly to choose the
 active camera. Active camera is then used to calculate the view matrix which is passed to the shaders.
 
-![Object view](images/world-view.png)  
+![Object view](images/world-view.png){ width=60% .center }  
 **World view**
 
-![Object view](images/ufo-view.png)  
+![Object view](images/ufo-view.png){ width=60% .center }  
 **Object view - UFO**
 
-![World view](images/rover-view.png)  
+![World view](images/rover-view.png){ width=60% .center }  
 **Object view - Rover**
 
 ### F2. Advanced Shading
@@ -70,10 +76,10 @@ and a more advanced GGX based PBR model. The shading modes can be switched using
 For the PBR functionality we took inspiration from LearnOpenGL: using `D_GGX` to get the normal distributed term,
 `G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. We used the kd/ks values to approximate metallic, which is sent through the shared material uniforms to be used in the shader.
 
-![Lambert shading focus](images/lambert-shading.png)  
+![Lambert shading focus](images/lambert-shading.png){ width=60% .center }  
 **Lambert shading**
 
-![PBR shading with reflections](images/pbr-shading.png)  
+![PBR shading with reflections](images/pbr-shading.png){ width=60% .center }  
 **GGX/PBR shading**
 
 # F3. Material controls
@@ -96,13 +102,13 @@ Stone, respectively).
 controlled in Normal Mapping section). Checkbox `Use material if no textures` controls if basic material properties are
 used if no textures are available. If unchecked, there will be a debug view, showing surface normals.
 
-![Material textures](images/mat-textures.png)  
+![Material textures](images/mat-textures.png){ width=60% .center }  
 **Material textures**
 
-![Without material textures](images/not-mat-textures.png)  
+![Without material textures](images/not-mat-textures.png){ width=60% .center }  
 **Without material textures (Also Normal Mapping disabled)**
 
-![Debug view](images/debug.png)  
+![Debug view](images/debug.png){ width=60% .center }  
 **Debug view - normals**
 
 ### F4. Normal Mapping
@@ -114,10 +120,10 @@ This approach takes inspiration from the method described in LearnOpenGL's norma
 The **Use Normal Map** can be used to switch between normal map modes.
 We tried a single normal texture first, but layering two maps by height gave the dunes more contrast, so that is used in the final approach.
 
-![Normal mapping disabled](images/normal-mapping-off.png)  
+![Normal mapping disabled](images/normal-mapping-off.png){ width=60% .center }  
 **Terrain without Normal Map**
 
-![Normal mapping enabled](images/normal-mapping-on.png)  
+![Normal mapping enabled](images/normal-mapping-on.png){ width=60% .center }  
 **Terrain with Normal Map**
 
 ### F5. Skybox and environmental mapping
@@ -151,9 +157,10 @@ Used textures for skybox are explained in section FE4. Day Night cycle.
 - Checkbox `Use Environmental Map` toggles environmental mapping on and off.
 - slider `Environmental Map Strengts` controls the strength of the reflection.
 
-![Skybox](images/skybox.png)  
+![Skybox](images/skybox.png){ width=60% .center }  
 **Skybox**
-![Environmental mapping](images/environmental-mapping.png)  
+
+![Environmental mapping](images/environmental-mapping.png){ width=60% .center }  
 **Environmental mapping**
 
 ### F6. Smooth Paths
@@ -169,10 +176,10 @@ Toggle the **Draw path** box to render the path via `m_unlitShader`, to have a n
 When enabling **UFO follows path**, live controls for **Path speed**, **Bezier
 segments**, are accessable so the loop can be reshaped while the UFO keeps flying. The controls for the smooth paths can all be found under the **Smooth Path (Ufo)** in the GUI . We used Catmull-Rom points and converted them to beziers because it made it easier to see the rounded curves during debugging
 
-![Smooth path with 3 segments](images/bezier-curve-3-segments.png)  
+![Smooth path with 3 segments](images/bezier-curve-3-segments.png){ width=60% .center }  
 **Bezier curve with 3 segments**
 
-![Smooth path with 8 segments](images/bezier-curve-8-segments.png)  
+![Smooth path with 8 segments](images/bezier-curve-8-segments.png){ width=60% .center }  
 **Bezier curve with 8 segments**
 
 ### F7. Hierarchical transformations
@@ -184,10 +191,10 @@ transform inside `m_partMatrices`, and `updateMatrices()` first applies the full
 
 `updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. The rover can be moved around with the arrow keys. There is a toggle down for the hierarchichal transformations to see the difference in moving the rover when turned off vs turned on. This toggle can be found in **Hierarchical Transformation** section. The per part matrices are passed into `Application::drawPartLit`, to make every wheel spin, while remaining attached to the main body.
 
-![Rover hierarchy disabled](images/rover-hierarchical-off.png)  
+![Rover hierarchy disabled](images/rover-hierarchical-off.png){ width=60% .center }  
 **Hierarchical transforms toggled off, the wheels no longer move.**
 
-![Rover hierarchy enabled](images/rover-hierarchical-on.png)  
+![Rover hierarchy enabled](images/rover-hierarchical-on.png){ width=60% .center }  
 **Hierarchical transforms toggled on, the wheels move when the rover is moving.**
 Note: This feature can be best seen in the video. After turning on the feature hierarchical transformations you can see the wheels moving whenever the rover moves.
 
@@ -202,10 +209,10 @@ distance[4]. The controller ensures that both representations match: when **Cons
 
 The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amount to 3 segments. These toggles can all be found in the GUI under the **Smooth Path (Ufo)** part. We also considered easing the acceleration spikes, but arc-length reparameterization ensures uniform travel even if the path control points change, so this solution is used.
 
-![Before constant speed toggle](images/bezier-curve-constans-speed-before.png)  
+![Before constant speed toggle](images/bezier-curve-constans-speed-before.png){ width=60% .center }  
 **UFO following the path without constant speed, you can see the speed fluctuating**
 
-![After constant speed toggle](images/bezier-curve-constant-speed-after.png)  
+![After constant speed toggle](images/bezier-curve-constant-speed-after.png){ width=60% .center }  
 **UFO following the path with constant speed, the speed is not fluctuating**
 
 ### FE2. Shadows for multiple light sources
@@ -226,9 +233,10 @@ calculated shadow coefficient with the final color.
 
 - Checkbox `Use Shadows` toggles rendering shadows on and off.
 
-![Shadows](images/shadows.png)  
+![Shadows](images/shadows.png){ width=60% .center }  
 **Shadows**
-![Shadows disabled](images/shadows-disabled.png)  
+
+![Shadows disabled](images/shadows-disabled.png){ width=60% .center }  
 **Shadows disabled**
 
 ### FE3. Procedural generated terrain
@@ -271,9 +279,10 @@ the surface.
 - Button `Regenerate terrain` - when changing above values, you should regenerate terrain by clicking this button to see
   the changes.
 
-![Flat terrain](images/flat-terrain.png)  
+![Flat terrain](images/flat-terrain.png){ width=60% .center }  
 **Flat terrain**
-![Procedural terrain](images/procedural-terrain.png)  
+
+![Procedural terrain](images/procedural-terrain.png){ width=60% .center }  
 **Procedural terrain**
 
 ### FE4. Day Night cycle
@@ -297,11 +306,13 @@ day and night. All skybox images were generated using Space 3D Skybox Generator 
 - Checkbox `Use Environmental Map` toggles environmental mapping on and off.
 - slider `Environmental Map Strengts` controls the strength of the reflection.
 
-![Day](images/day.png)  
+![Day](images/day.png){ width=60% .center }  
 **Day**
-![Night](images/night.png)  
+
+![Night](images/night.png){ width=60% .center }  
 **Night**
-![Light sources](images/light-sources.png)  
+
+![Light sources](images/light-sources.png){ width=60% .center }  
 **Light sources**
 
 ---
