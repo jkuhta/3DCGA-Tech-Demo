@@ -10,7 +10,7 @@
 ## Group Members and Work Division
 
 | Student Name          | Feature ID | Implemented Features                          | Percentage Indication per Feature |
-|-----------------------|------------|-----------------------------------------------|-----------------------------------|
+| --------------------- | ---------- | --------------------------------------------- | --------------------------------- |
 | **Darian Samsoedien** | F2         | Advanced shading & PBR pipeline               | 10%                               |
 |                       | F4         | Normal mapping                                | 10%                               |
 |                       | F6         | Smooth Bezier path                            | 10%                               |
@@ -56,7 +56,7 @@ active camera. Active camera is then used to calculate the view matrix which is 
 ### F2. Advanced Shading
 
 We extended `shaders/shader_lit_frag.glsl` to switch between Lambert, Phong, Blinn-Phong, Albedo,
-and a more advanced GGX based PBR model. The shading modes can be switched using the GUI or the hotkeys 4-7.
+and a more advanced GGX based PBR model. The shading modes can be switched using the GUI in the **shading** section or the hotkeys 4-7.
 
 For the PBR functionality we took inspiration from LearnOpenGL: using `D_GGX` to get the normal distributed term,
 `G_Smith` applies the masking factor, and `F_Schlick` approximates Fresnel [2]. We used the kd/ks values to approximate metallic, which is sent through the shared material uniforms to be used in the shader.
@@ -94,7 +94,7 @@ TODO: screenshots
 ### F4. Normal Mapping
 
 Normal mapping is used on the terrain meshes to make the dunes. On the CPU `Terrain::accumulateTangents()` calculates, for every vertex, a coordinate frame that is made up of three vectors: the surface normal and two perpendicular directions along the surface. The vertex shader keeps
-ensure orthogonality. This is to ensure the fragment shader knows how to rotate the normal map data into world space. In `mapNormal()` we sample two normal textures, blend them based using vertex height, and scale the effect with the **Normal Strength**. The **Normal Strength** can be adjusted using the slider under \*\*Window -> Normal Mapping.
+ensure orthogonality. This is to ensure the fragment shader knows how to rotate the normal map data into world space. In `mapNormal()` we sample two normal textures, blend them based using vertex height, and scale the effect with the **Normal Strength**. The **Normal Strength** and normal mapping option in the GUI in the **Normal Mapping Terrain** part.
 This approach takes inspiration from the method described in LearnOpenGL's normal mapping chapter [3].
 
 The **Use Normal Map** can be used to switch between normal map modes.
@@ -148,7 +148,7 @@ waypoints we place, higher values produce a rounder loop, lower values make the 
 
 Toggle the **Draw path** box to render the path via `m_unlitShader`, to have a nice visual for the curve.
 When enabling **UFO follows path**, live controls for **Path speed**, **Bezier
-segments**, are accessable so the loop can be reshaped while the UFO keeps flying. We used Catmull-Rom points and converted them to beziers because it made it easier to see the rounded curves during debugging
+segments**, are accessable so the loop can be reshaped while the UFO keeps flying. The controls for the smooth paths can all be found under the **Smooth Path (Ufo)** in the GUI . We used Catmull-Rom points and converted them to beziers because it made it easier to see the rounded curves during debugging
 
 ![Smooth path with 3 segments](images/bezier-curve-3-segments.png)  
 **Bezier curve with 3 segments**
@@ -163,8 +163,7 @@ boxes to figure out which part belongs to what like the main body, wheels, tires
 transform inside `m_partMatrices`, and `updateMatrices()` first applies the full rover transform (`Mrover`). Then
 `aboutPivot()` gets used to rotate each wheel around its own center. For this feature, we took inspiration from the transformation and model tutorials from OpenGL [7][8], and implemented it in our code.
 
-`updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. Then the rover can be used to move it with the arrow keys. The per part matrices are passed
-straight into `Application::drawPartLit`, to make every wheel spins, while remaining attached to the main body.
+`updateControls()` uses the arrow keys (Left/Right turn the rover, Up drives forward, Down reverses). The rover can be accessed by using the `rover view` in the `viewpoint` dropdown. The rover can be moved around with the arrow keys. There is a toggle down for the hierarchichal transformations to see the difference in moving the rover when turned off vs turned on. This toggle can be found in **Hierarchical Transformation** section. The per part matrices are passed into `Application::drawPartLit`, to make every wheel spin, while remaining attached to the main body.
 
 ![Rover before steering input](images/rover-before-turning.png)  
 **Rover before moving**
@@ -182,7 +181,7 @@ is travelled on a segment, and `SmoothPath::sample()` follows that to find the m
 distance[4]. The controller ensures that both representations match: when **Constant speed** is checked,
 `m_ufoS` advances in meters per second, otherwise we simply step along the Bezier parameter.
 
-The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amont to 3 segments. We also considered easing the acceleration spikes, but arc-length reparameterization ensures uniform travel even if the path control points change, so this solution is used.
+The UI exposed the user to **Arc length s**, **Bezier param**, and **Instant speed** readouts, which lets us see the difference between the constant speed mode turned on and off. **Path speed** can be used to slow the UFO down and observe on the different segments, you can toggle constant speed off to see the difference. The difference is very apparant when adjusting the bezier curve segments amount to 3 segments. These toggles can all be found in the GUI under the **Smooth Path (Ufo)** part. We also considered easing the acceleration spikes, but arc-length reparameterization ensures uniform travel even if the path control points change, so this solution is used.
 
 ![Before constant speed toggle](images/bezier-curve-constans-speed-before.png)  
 **UFO following the path without constant speed, you can see the speed fluctuating**
@@ -205,6 +204,7 @@ determine if the fragment is in the shadow or not. We also perform a PCF to redu
 calculated shadow coefficient with the final color.
 
 **UI:**
+
 - Checkbox `Use Shadows` toggles rendering shadows on and off.
 
 ### FE3. Procedural generated terrain
@@ -241,6 +241,7 @@ When moving the object (UFO) around, there can be collisions with the terrain. T
 the surface.
 
 **UI:**
+
 - Checkbox `Use Procedural generated terrain` toggles rendering procedural terrain on and off (off -> flat terrain)
 - Checkbox `Use Infinite terrain` toggles rendering infinite terrain on and off
 - Button `Regenerate terrain` - when changing above values, you should regenerate terrain by clicking this button to see
@@ -262,6 +263,7 @@ between
 day and night. All skybox images were generated using Space 3D Skybox Generator [11].
 
 **UI:**
+
 - Checkbox `Use Skybox` toggles rendering skybox on and off.
 - Checkbox `Use Environmental Map` toggles environmental mapping on and off.
 - slider `Environmental Map Strengts` controls the strength of the reflection.
